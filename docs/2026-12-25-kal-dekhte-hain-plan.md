@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Models: `gemma4` (reader), `sarvam-105b` (planner), at `https://api.sarvam.ai/v2/chat/completions`.
-- Prices per 1M tokens, checked 25 Dec 2026: `gemma4` ₹35 in / ₹90 out; `sarvam-105b` ₹10 / ₹25; `deepseekv4.1-flash-1214` ₹14 / ₹55. **Re-check on 1 January 2027.**
+- Prices per 1M tokens, checked 25 Dec 2026: `gemma4` ₹35 in / ₹90 out; `sarvam-105b` ₹10 / ₹25; `deepseekv4.1-flash-1214` ₹14 / ₹55. For estimates only: the client reads live prices.
 - Caps: 50 images, 12 planner turns, 10 searches, 60 items, ₹25 per run, ₹900 total, warning at ₹500.
 - Only `folder_gate.py` opens user files. Only `sarvam.py` calls Sarvam. Only `apple_items.py` touches EventKit.
 - Tests never call a paid API. Paid evals print an estimate and need `--yes`.
@@ -193,7 +193,7 @@ def test_unreadable_image_is_flagged():
 - `ChatResult(content: str, tool_calls: list[dict], finish_reason: str, cost: float)`
 - Exceptions `BudgetExceeded`, `BadOutput`, `SarvamError`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 def test_budget_blocks_before_sending(client_with, sent):
@@ -221,9 +221,11 @@ def test_logs_hold_no_content_or_key(client, caplog):
     assert "CANARY-TEXT" not in caplog.text and "test-key" not in caplog.text
 ```
 
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement. Estimate before sending as text characters / 3, plus 1,200 tokens per image, plus `max_tokens`. Three attempts with jittered backoff. Do not retry 400, 402 or 403. An unknown model price raises an error.
-- [ ] **Step 4:** Run. Expected: PASS. Commit `feat: add Sarvam client with spending limits`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement. Estimate before sending as text characters / 3, plus 1,200 tokens per image, plus `max_tokens`. Three attempts with jittered backoff. Do not retry 400, 402 or 403. An unknown model price raises an error.
+- [x] **Step 4:** Run. Expected: PASS. Commit `feat: add Sarvam client with spending limits`.
+
+**Changed while building:** prices are read live from `GET /v2/models`, so a price change is picked up by itself, and no usable price means no call. `SarvamClient` also has `estimate(model, messages, *, max_tokens, tools=None, response_format=None) -> float` for showing a cost first, and `Budget` has `warning`. Create a new `Budget` for each run. Lost replies and errors that may have been charged are counted at the full estimate. A damaged spending record blocks calls. Amounts are before GST.
 
 ---
 
