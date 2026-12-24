@@ -147,7 +147,7 @@ def test_lists_only_images_and_at_most_50(gate, root, unique_png):
 
 **Produces:** `recognise_text(image: bytes) -> str`; `private_reasons(text: str) -> list[str]`; `check_image(image: bytes) -> tuple[str, list[str]]`
 
-- [ ] **Step 1: Write failing tests** (all data is fake)
+- [x] **Step 1: Write failing tests** (all data is fake)
 
 ```python
 @pytest.mark.parametrize("text,reason", [
@@ -174,9 +174,11 @@ def test_unreadable_image_is_flagged():
     assert check_image(b"not an image") == ("", ["could not check"])
 ```
 
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement with `VNRecognizeTextRequest` (accurate) and regular expressions, plus a Luhn check for cards.
-- [ ] **Step 4:** Run. Expected: PASS. Commit `feat: flag images that look private`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement with `VNRecognizeTextRequest` (accurate) and regular expressions, plus a Luhn check for cards.
+- [x] **Step 4:** Run. Expected: PASS. Commit `feat: flag images that look private`.
+
+**Found while building:** on 23 made-up screenshots not used to write the first rules, 9 of 13 private ones were flagged and 0 of 10 harmless ones. After fixing the causes, 12 of 13 and 0 of 10; that second score is no longer a blind test. Private chats have no text pattern, so they are **not** flagged. macOS often misreads the ₹ sign, so no rule should depend on it. The first text read on a Mac can take about 25 seconds, later ones about 0.05 seconds, so Task 9 should show progress.
 
 ---
 

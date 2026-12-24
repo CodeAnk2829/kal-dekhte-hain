@@ -67,7 +67,7 @@ Enforced by code. A prompt instruction never counts as a guardrail.
 | Runaway cost | 50 images, 12 planner turns, 10 searches, ₹25 per run, ₹900 in total, warning at ₹500. |
 | Secrets in logs | Logs hold counts, tool names and costs, never image text or keys. |
 
-**Limits:** the privacy check will miss some images, so approval is the real safeguard. The folder and calendar limits are enforced by our code, not by macOS. The agent does not check for clashes with existing calendar events.
+**Limits:** the privacy check will miss some images, including private chats, so approval is the real safeguard. The folder and calendar limits are enforced by our code, not by macOS. The agent does not check for clashes with existing calendar events.
 
 ## 5. Evals
 
