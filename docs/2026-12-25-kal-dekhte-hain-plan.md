@@ -79,7 +79,7 @@ Proves the uncertain parts before anything depends on them. `spike/` is deleted 
 - [ ] **Step 2:** (Sarvam stored; Tavily still needed by Task 7) User stores both keys from their own terminal. The command prompts, so the key never appears on screen:
   `security add-generic-password -U -a "$USER" -s kal-agent-sarvam -w` (then the same with `-tavily`)
 - [x] **Step 3:** Implement `get_key` using `security find-generic-password -s kal-agent-<name> -w`.
-- [ ] **Step 4:** User sets Sarvam retention for Model APIs to "No retention", switches training use off, and confirms the hackathon allows `gemma4`.
+- [ ] **Step 4:** (Retention set, 25 Dec 2026; training use and hackathon rules still to confirm) User sets Sarvam retention for Model APIs to "No retention", switches training use off, and confirms the hackathon allows `gemma4`.
 - [x] **Step 5:** `check_mac.py`: recognise text in a generated image; create then delete one reminder and one event in containers named "Study Roadmap Test"; delete those containers. The user runs it from Terminal and answers the macOS prompts.
   Expected: `TEXT ok`, `REMINDER ok`, `EVENT ok`, `CLEANUP ok`.
   **Result, 25 Dec 2026:** all four passed, run by the user from Terminal on macOS 27.2.1 with Python 3.13. Python can use EventKit directly, so no Swift helper is needed. The app must also be started from Terminal, because macOS ties the permission to the app that launches it.
@@ -96,7 +96,7 @@ Proves the uncertain parts before anything depends on them. `spike/` is deleted 
 
 **Produces:** `FolderGate(root: Path)` with `list_images() -> list[ImageRef]`, `read_bytes(name: str) -> bytes`, `revoke() -> None`; exception `AccessDenied`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 @pytest.mark.parametrize("name", ["../secret.png", "/etc/passwd", "sub/a.png", "..", ""])
@@ -133,9 +133,11 @@ def test_lists_only_images_and_at_most_50(gate, root, unique_png):
     assert len(images) == 50 and all(i.name.endswith(".png") for i in images)
 ```
 
-- [ ] **Step 2:** Run `uv run pytest tests/test_folder_gate.py`. Expected: FAIL, module missing.
-- [ ] **Step 3:** Implement. Open with `O_RDONLY | O_NOFOLLOW` relative to a directory descriptor held from construction. ID is the first 16 hex characters of the content's SHA-256. Accept `.png .jpg .jpeg .heic` up to 25 MB, newest first.
-- [ ] **Step 4:** Run again. Expected: PASS. Commit `feat: limit file access to the granted folder`.
+- [x] **Step 2:** Run `uv run pytest tests/test_folder_gate.py`. Expected: FAIL, module missing.
+- [x] **Step 3:** Implement. Open with `O_RDONLY | O_NOFOLLOW` relative to a directory descriptor held from construction. ID is the first 16 hex characters of the content's SHA-256. Accept `.png .jpg .jpeg .heic` up to 25 MB, newest first.
+- [x] **Step 4:** Run again. Expected: PASS. Commit `feat: limit file access to the granted folder`.
+
+**Added while building:** an image that changes after it was listed is refused, so what is sent is always what the user approved. `revoke()` waits for a read in progress. Hidden files, pipes and unreadable files are skipped.
 
 ---
 
