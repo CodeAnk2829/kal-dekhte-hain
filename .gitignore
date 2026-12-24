@@ -1,0 +1,10 @@
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Personal data: never commit
+kal-agent/evals/cases/private/
+kal-agent/.cache/
+kal-agent/runs/
+.env

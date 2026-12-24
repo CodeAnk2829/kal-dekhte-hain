@@ -1,0 +1,46 @@
+# Kal Dekhte Hain
+
+Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure that *kal* actually comes: it reads the screenshots you choose, groups what you meant to study, and turns it into a dated roadmap in Reminders and Calendar.
+
+**Status:** setup is finished. The agent itself is not built yet.
+
+- [Design](docs/2026-12-25-kal-dekhte-hain-design.md)
+- [Build plan](docs/2026-12-25-kal-dekhte-hain-plan.md)
+
+## Models
+
+Both run through one Sarvam API key: `gemma4` reads the screenshots and `sarvam-105b` plans the roadmap.
+
+## Setup
+
+Needs macOS and [uv](https://docs.astral.sh/uv/).
+
+1. Store your API keys in the Mac's Keychain. Each command asks for the key without showing it.
+
+   ```bash
+   security add-generic-password -U -a "$USER" -s kal-agent-sarvam -w
+   security add-generic-password -U -a "$USER" -s kal-agent-tavily -w
+   ```
+
+2. In Sarvam's dashboard, open Settings → Workspace → Data policy and set Model APIs to "No retention". Without this, Sarvam keeps your data indefinitely.
+
+3. Run the tests. They use no API credits.
+
+   ```bash
+   cd kal-agent
+   uv run pytest
+   ```
+
+## Platform checks, 25 December 2026
+
+Run on macOS 27.2.1 with Python 3.13, before building anything.
+
+| Check | Result |
+|---|---|
+| Read text in an image on the Mac | Passed |
+| Add and remove a reminder | Passed |
+| Add and remove a calendar event | Passed |
+| `gemma4` classifies one diagram in a fixed format | Passed, ₹0.016 |
+| `sarvam-105b` calls a tool and uses its result | Passed, ₹0.016 |
+
+Start the agent from the Terminal app, because macOS ties Calendar and Reminders permission to the app that launches it.
