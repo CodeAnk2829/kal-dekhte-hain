@@ -44,3 +44,14 @@ Run on macOS 27.2.1 with Python 3.13, before building anything.
 | `sarvam-105b` calls a tool and uses its result | Passed, ₹0.016 |
 
 Start the agent from the Terminal app, because macOS ties Calendar and Reminders permission to the app that launches it.
+
+## Test the screenshot reader
+
+Run these from `kal-agent/`.
+
+1. Put about 30 screenshots with nothing private in them into `evals/cases/private/reader/`. Git ignores this folder.
+2. Mark them on a page that stays on your Mac: `uv run python evals/label.py`
+3. See the highest possible cost, sending nothing: `uv run python evals/run_reader.py --split dev`
+4. Send them to Sarvam and score the answers, using credits: add `--yes`
+
+A random third is kept aside as `held` and should be run only once, at the end. Results are saved in `runs/reader/`, which Git also ignores.
