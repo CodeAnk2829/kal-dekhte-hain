@@ -1,0 +1,25 @@
+{
+  "name": "1-one-topic",
+  "topics": [
+    {
+      "id": "t1",
+      "title": "Consistent hashing",
+      "genre": "System Design",
+      "summary": "How a hash ring spreads keys across servers so that adding one moves few keys."
+    }
+  ],
+  "prefs": {
+    "start": "2027-01-04",
+    "deadline": "2027-03-28",
+    "days": [
+      0,
+      2,
+      4
+    ],
+    "start_time": "19:00",
+    "session_minutes": 60,
+    "hours_per_week": 3
+  },
+  "must_precede": [],
+  "fits": true
+}

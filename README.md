@@ -2,7 +2,7 @@
 
 Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure that *kal* actually comes: it reads the screenshots you choose, groups what you meant to study, and turns it into a dated roadmap in Reminders and Calendar.
 
-**Status:** the folder limit, privacy check, Sarvam client, screenshot reader and scheduler are built. The reader has not been tested on real screenshots yet. The planner, calendar and approval pages are not built yet.
+**Status:** the folder limit, privacy check, Sarvam client, screenshot reader, scheduler, web search and planner are built. The reader and planner have not been tested with the real models yet. The calendar and approval pages are not built yet.
 
 - [Design](docs/2026-12-25-kal-dekhte-hain-design.md)
 - [Build plan](docs/2026-12-25-kal-dekhte-hain-plan.md)
@@ -55,3 +55,7 @@ Run these from `kal-agent/`.
 4. Send them to Sarvam and score the answers, using credits: add `--yes`
 
 A random third is kept aside as `held` and should be run only once, at the end. Results are saved in `runs/reader/`, which Git also ignores.
+
+## Test the planner
+
+Needs a Tavily key, see the setup section. Run from `kal-agent/`: `uv run python evals/run_planner.py` shows the highest possible cost and sends nothing. Add `--yes` to run it, or `--case 1-one-topic --yes` for a single roadmap. The topics are made up. Results are saved in `runs/planner/`.

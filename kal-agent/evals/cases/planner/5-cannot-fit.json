@@ -1,0 +1,37 @@
+{
+  "name": "5-cannot-fit",
+  "topics": [
+    {
+      "id": "t1",
+      "title": "Operating systems from scratch",
+      "genre": "Programming",
+      "summary": "Processes, memory, file systems and scheduling, by building a small kernel."
+    },
+    {
+      "id": "t2",
+      "title": "Distributed systems course",
+      "genre": "System Design",
+      "summary": "Consensus, replication and fault tolerance across a full course."
+    },
+    {
+      "id": "t3",
+      "title": "Deep learning foundations",
+      "genre": "AI/ML",
+      "summary": "Backpropagation, convolution and sequence models with exercises."
+    }
+  ],
+  "prefs": {
+    "start": "2027-01-04",
+    "deadline": "2027-01-08",
+    "days": [
+      0,
+      2,
+      4
+    ],
+    "start_time": "19:00",
+    "session_minutes": 60,
+    "hours_per_week": 2
+  },
+  "must_precede": [],
+  "fits": false
+}

@@ -1,0 +1,46 @@
+{
+  "name": "3-prerequisites",
+  "topics": [
+    {
+      "id": "t1",
+      "title": "Transformer attention",
+      "genre": "AI/ML",
+      "summary": "How self-attention lets each word look at the others."
+    },
+    {
+      "id": "t2",
+      "title": "Neural network basics",
+      "genre": "AI/ML",
+      "summary": "Layers, weights and activation functions."
+    },
+    {
+      "id": "t3",
+      "title": "Fine-tuning language models with LoRA",
+      "genre": "AI/ML",
+      "summary": "Training small added matrices instead of the whole transformer."
+    }
+  ],
+  "prefs": {
+    "start": "2027-01-04",
+    "deadline": "2027-03-28",
+    "days": [
+      0,
+      2,
+      4
+    ],
+    "start_time": "19:00",
+    "session_minutes": 120,
+    "hours_per_week": 6
+  },
+  "must_precede": [
+    [
+      "t2",
+      "t1"
+    ],
+    [
+      "t1",
+      "t3"
+    ]
+  ],
+  "fits": true
+}
