@@ -8,8 +8,6 @@ Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` p
 
 https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 
-A one-minute demo, with sound. It uses made-up posts, prepared AI replies and a stand-in calendar, and the waits are shortened.
-
 ## How it works
 
 | Step | What the agent does | What you decide |
