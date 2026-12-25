@@ -80,14 +80,14 @@ def test_second_click_while_the_first_is_still_adding(store, journal):
     assert made == ["A"]
 
 
-def test_refuses_more_than_60(store, journal):
-    many = [item(f"n{n}") for n in range(61)]
-    with pytest.raises(ValueError, match="60"):
+def test_refuses_more_than_150(store, journal):
+    many = [item(f"n{n}") for n in range(151)]
+    with pytest.raises(ValueError, match="150"):
         write_items(many, keys(*many), store, journal)
     assert store.items == {}
-    assert len(write_items(many, keys(*many[:60]), store, journal)) == 60
+    assert len(write_items(many, keys(*many[:150]), store, journal)) == 150
     with pytest.raises(ValueError):  # not in a second click either
-        write_items(many, {many[60].key}, store, journal)
+        write_items(many, {many[150].key}, store, journal)
 
 
 def test_failure_half_way_can_be_undone_or_finished(store, journal):

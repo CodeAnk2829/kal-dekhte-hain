@@ -14,7 +14,7 @@
 
 - Models: `gemma4` (reader), `sarvam-105b` (planner), at `https://api.sarvam.ai/v2/chat/completions`.
 - Prices per 1M tokens, checked 25 Dec 2026: `gemma4` ₹35 in / ₹90 out; `sarvam-105b` ₹10 / ₹25; `deepseekv4.1-flash-1214` ₹14 / ₹55. For estimates only: the client reads live prices.
-- Caps: 50 images, 12 planner turns and 10 searches for every 5 topics, 60 items, ₹25 per run, ₹900 total, warning at ₹500.
+- Caps: 50 images, 12 planner turns and 10 searches for every 5 topics, 150 items, ₹25 per run, ₹900 total, warning at ₹500.
 - Only `folder_gate.py` opens user files. Only `sarvam_api/client.py` calls Sarvam. Only `apple/store.py` touches EventKit.
 - Tests never call a paid API. Paid evals print an estimate and need `--yes`.
 - Real screenshots, labels, caches and run data are git-ignored. Keys live in the Keychain.
@@ -441,7 +441,7 @@ def test_refuses_more_than_60(store, journal):
 - [x] **Step 2:** Run, expect FAIL. Implement, saving the journal after every created item. `AppleStore` uses the route proven in Task 1 and only the list and calendar named "Study Roadmap". Run, expect PASS.
 - [ ] **Step 3:** By hand, from Terminal with `uv run python -m evals.apple.try_calendar`: write one reminder and one event, see them in the apps, undo, see them gone. Commit `feat: add and undo reminders and events`.
 
-**Decided while building:** use one journal file for each run, since the 60 limit and undo both work on one journal. `delete` returns whether the item was still there. Undo leaves alone anything the user moved to another calendar, and keeps the empty "Study Roadmap" calendar and list. All problems are a `StoreError` (`AccessNotGranted` and `JournalDamaged` are kinds of it) with a message Task 9 can show; too many items is a `ValueError`. The reminder is due when the topic's last session ends, with an alert; events have no alert set by us.
+**Decided while building:** use one journal file for each run, since the item limit and undo both work on one journal. `delete` returns whether the item was still there. Undo leaves alone anything the user moved to another calendar, and keeps the empty "Study Roadmap" calendar and list. All problems are a `StoreError` (`AccessNotGranted` and `JournalDamaged` are kinds of it) with a message Task 9 can show; too many items is a `ValueError`. The reminder is due when the topic's last session ends, with an alert; events have no alert set by us.
 
 ---
 
@@ -496,7 +496,7 @@ def test_one_failed_image_does_not_stop_the_run(app_run):
 - The Topics page shows every screenshot under its category, including Not study, so a wrongly dropped one can be moved back. A category is set only on the screenshot, and topics follow it. Changed categories are always applied and shown before planning.
 - Two topics can't share a title, because items are listed under their topic by title.
 - Reading ends early after three failed calls in a row. What was already read is kept.
-- Only the first 60 items start ticked, matching the limit for one run.
+- Whole topics start ticked, each with its reminder, up to the limit of 150 items for one run. Topics over the limit are named on the page.
 - The page's privacy checks are in `local.py`, and the marking page uses them too. They also refuse forms sent from other websites.
 
 ---

@@ -7,7 +7,7 @@ from pathlib import Path
 from ..models import Item
 from .store import AccessNotGranted, StoreError
 
-MAX_ITEMS = 60
+MAX_ITEMS = 150
 
 _one_at_a_time = threading.Lock()  # so a double click can't add everything twice
 

@@ -12,6 +12,10 @@
 {% block main %}
 <h1>{% if fits %}Your roadmap, day by day{% else %}Nothing fits before your deadline{% endif %}</h1>
 <form method="post" action="/items">{{ m.token(run) }}
+  {% if run.over_limit %}
+  <div class="notice over"><b>{{ run.over_limit|length }} topic{{ " starts" if run.over_limit|length == 1 else "s start" }} unticked</b>
+    <p>At most {{ max_items }} items can be added in one run, and this plan has {{ run.items|length }}. To add one of these, untick another topic first: {{ run.over_limit|join(", ") }}.</p></div>
+  {% endif %}
   {% if fits %}
   <p>Open a topic to see its resources, or to untick anything you don't want added. Your existing calendar isn't checked, so a session can clash with something else.</p>
   <div class="split months-first">
@@ -31,7 +35,7 @@
       <li>
         <details{% if loop.first %} open{% endif %}>
           <summary><b>{{ topic.title }}</b>
-            <span>{{ sessions[step.topic_id][0].start|day }}{% if sessions[step.topic_id]|length > 1 %} to {{ sessions[step.topic_id][-1].start|day }}{% endif %}, {{ "%g"|format(step.hours) }} hours</span>
+            <span>{{ sessions[step.topic_id][0].start|day }}{% if sessions[step.topic_id]|length > 1 %} to {{ sessions[step.topic_id][-1].start|day }}{% endif %}, {{ "%g"|format(step.hours) }} hours<em>, nothing ticked</em></span>
             {{ m.genre(topic.genre) }}</summary>
           {{ goal(step) }}
           <ul class="items">
@@ -55,7 +59,7 @@
   {% endif %}
   {% if fits %}
   <div class="decide">
-    <p><b>Everything still ticked will be added, in closed topics too</b>They go to the “Study Roadmap” calendar and list, with the goal and links in the notes.{% if run.items|length > max_items %} At most {{ max_items }} can be added in one run, so the rest start unticked.{% endif %}</p>
+    <p><b>Everything still ticked will be added, in closed topics too</b>They go to the “Study Roadmap” calendar and list, with the goal and links in the notes.</p>
     <button class="main">Add ticked items</button>
   </div>
   {% endif %}

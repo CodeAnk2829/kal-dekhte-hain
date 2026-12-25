@@ -67,6 +67,9 @@ input:not([type=checkbox]):hover, select:hover { border-color: #7f899a }
 input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none }
 summary { cursor: pointer }
 .notice { background: var(--amber); color: #553800; padding: 12px 16px; border-radius: 10px; font-weight: 500; margin-bottom: 24px; max-width: none }
+.over { margin-top: 16px }
+.over b { font-weight: 600 }
+.over p { margin: 2px 0 0; font-weight: 400; max-width: 90ch }
 
 /* Grouped lists */
 .list { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px }
@@ -208,6 +211,8 @@ caption { text-align: left; font-size: 19px; font-weight: 600; padding: 0 0 10px
 .plan details > :not(summary) { margin-left: 37px; margin-right: 16px }
 .plan details > p { margin-bottom: 12px }
 .links li { margin-bottom: 10px; font-size: 15px }
+.plan summary em { display: none; font-style: normal; font-weight: 500; color: #8a4b00 }
+.plan li:not(:has([name=item]:checked)) summary em { display: inline }
 .links span { font-size: 13px; color: var(--quiet); overflow-wrap: anywhere }
 .items { border-top: 1px solid var(--line); padding: 10px 0 14px; display: grid; gap: 8px }
 .items label { display: flex; gap: 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer }
