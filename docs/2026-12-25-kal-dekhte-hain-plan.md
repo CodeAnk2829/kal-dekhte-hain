@@ -62,7 +62,7 @@ kal-dekhte-hain/
       templates/  static/
   tests/                 same folders as src/agent, plus evals/
   evals/
-    reader/              label.py  make_tricks.py  grader.py  run.py
+    reader/              label.py  make_tricks.py  make_demo.py  grader.py  run.py
     planner/             grader.py  run.py
     apple/               try_calendar.py
     cases/               test cases; private/ is ignored by Git

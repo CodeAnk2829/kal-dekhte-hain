@@ -61,6 +61,8 @@ Your browser opens. Nothing moves to the next step without you:
 
 Stop ends the run and its access to the folder at any point. A run can spend at most ₹25, before GST. Press Control-C in the Terminal to close the app.
 
+To try it without your own screenshots, pick `evals/cases/demo/`. It has ten made-up ones: seven study posts on six topics (one with a hidden order to the AI), a joke, a job ad and a fake bank message that should start unticked.
+
 ## Platform checks, 25 December 2026
 
 Run on macOS 27.2.1 with Python 3.13, before building anything.
