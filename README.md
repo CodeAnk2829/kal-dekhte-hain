@@ -8,6 +8,8 @@ Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` p
 
 https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 
+**[See the project page](https://codeank2829.github.io/kal-dekhte-hain/)**
+
 ## How it works
 
 | Step | What the agent does | What you decide |
@@ -131,6 +133,7 @@ A later run planned 25 made-up topics at once: 23 had a well-known source, all 2
 | `apps/local/src/local_app/web/` | The server on your Mac (FastAPI). It checks every request and sends the pages what to show |
 | `packages/ui/` | The pages where you approve each step (React and TypeScript) |
 | `apps/local/src/local_app/platforms/macos/` | Folder picker, text recognition, Keychain, Reminders and Calendar |
+| `apps/site/` | The project's web page: plain HTML, CSS and JavaScript, with nothing to build |
 | `evals/` | Measures how good the reader and planner are |
 | `tests/` | Checks the code, with no network and no credits |
 | `docs/` | [User guide](docs/user-guide.md), [design](docs/2026-12-25-kal-dekhte-hain-design.md) and [build plan](docs/2026-12-25-kal-dekhte-hain-plan.md) |
@@ -151,6 +154,16 @@ npm run build
 `npm run build` puts the pages where the app finds them, so commit those files too. While you work, `npm run watch` builds after each change; reload the page to see it.
 
 If you change what the server sends, in `apps/local/src/local_app/web/state.py`, run `uv run python -m local_app.web.types` to update the types the pages use.
+
+## Change the project page
+
+It's in `apps/site/`. To see it, run this and open http://localhost:8000:
+
+```bash
+python3 -m http.server --directory apps/site
+```
+
+GitHub publishes it again whenever a change to that folder reaches `main`.
 
 ## Test the screenshot reader
 

@@ -1,0 +1,33 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:05.540
+We all save posts to study tomorrow. And then? कल देखते हैं।
+
+00:00:05.840 --> 00:00:14.080
+So I built a Mac agent that turns them into a study plan.
+Pick a folder, and it can only open that one.
+
+00:00:14.580 --> 00:00:22.140
+Anything that looks private, like this bank message, stays unticked.
+Nothing is sent until you approve it.
+
+00:00:22.640 --> 00:00:26.720
+Then Gemma 4 reads your screenshots, several at a time.
+
+00:00:27.220 --> 00:00:34.500
+It sorts them into topics. Fix anything it got wrong,
+then choose your study days and hours.
+
+00:00:35.000 --> 00:00:39.580
+Sarvam 105B looks for good places to learn each one.
+
+00:00:40.080 --> 00:00:47.060
+And you get a dated plan, day by day, with links to learn from.
+Untick anything you don't want.
+
+00:00:48.211 --> 00:00:53.691
+One click adds it to Calendar and Reminders.
+And you can always undo it.
+
+00:00:53.991 --> 00:01:00.131
+कल देखते हैं। Built for a Sarvam hackathon. The code is on GitHub.
