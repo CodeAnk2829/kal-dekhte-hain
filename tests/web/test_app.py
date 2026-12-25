@@ -5,6 +5,8 @@ import threading
 import pytest
 
 from agent.apple.store import AccessNotGranted, StoreError
+from agent.models import Step
+from agent.planning.planner import PlanResult
 from agent.planning.search import SearchBlocked
 from agent.sarvam_api.budget import BudgetExceeded
 from agent.sarvam_api.client import SarvamError
@@ -231,6 +233,16 @@ def test_planner_problem_goes_back_to_topics(app_run, error):
     assert str(error) in app_run.send("/topics", **app_run.topic_form())
     app_run.client.planner_error = None
     assert "Explain Consistent hashing." in app_run.send("/topics", **app_run.topic_form())
+
+
+def test_topics_that_could_not_be_planned_are_named(app_run, monkeypatch):
+    def partly(client, topics, *_):
+        return PlanResult([Step("t1", "Explain it.", 2, [])], ["t1"], [], ["t2"], "The planner did not finish.")
+    monkeypatch.setattr("agent.web.run.plan", partly)
+    app_run.go_to_topics(["study.png", "sql.png"])
+    titles = dict(re.findall(r'name="title-(t\d)" value="([^"]+)"', app_run.page))
+    page = app_run.send("/topics", **app_run.topic_form(keep=["t1", "t2"], **{f"title-{i}": t for i, t in titles.items()}))
+    assert f"not in this roadmap: {titles['t2']}. The planner did not finish." in page and "Your roadmap" in page
 
 
 # Roadmap and items

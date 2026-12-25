@@ -5,6 +5,7 @@
 """
 import argparse
 import json
+import math
 from dataclasses import asdict
 from datetime import datetime
 
@@ -12,10 +13,12 @@ from agent.keys import get_key
 from agent.planning import links
 from agent.planning import search as web
 from agent.planning.planner import (
+    GROUP,
     MAX_PAGE_TEXT,
     MAX_SEARCHES,
     MAX_TOKENS,
     MAX_TURNS,
+    ORDER_TRIES,
     PLANNER_MODEL,
     TOOLS,
     PlannerStopped,
@@ -37,9 +40,11 @@ def main(argv=None, client=None, search=None, link_opens=links.link_opens) -> No
     cases = [case for case in cases if args.case in (None, case.name)]
 
     client = client or SarvamClient(get_key("sarvam"), Budget(RUNS / "spending.json"))
-    most = sum(MAX_TURNS * _dearest_turn(client, case) for case in cases)
+    groups = {case.name: math.ceil(len(case.topics) / GROUP) for case in cases}
+    most = sum((groups[case.name] * MAX_TURNS + (ORDER_TRIES if groups[case.name] > 1 else 0))
+               * _dearest_turn(client, case) for case in cases)
     print(f"{len(cases)} roadmaps with {PLANNER_MODEL}: at most about ₹{min(most, client.budget.run_cap):.2f} "
-          f"before GST, and up to {len(cases) * MAX_SEARCHES} Tavily searches.")
+          f"before GST, and up to {sum(groups.values()) * MAX_SEARCHES} Tavily searches.")
     if not args.yes:
         print("Nothing was sent. Add --yes to run it.")
         return

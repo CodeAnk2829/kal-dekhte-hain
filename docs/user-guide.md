@@ -40,7 +40,7 @@ If your Mac offers to install the command line developer tools, accept, then run
 | Key | Where | Used for | Cost |
 |---|---|---|---|
 | Sarvam | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) | Reading screenshots and planning | Uses your Sarvam credits |
-| Tavily | [tavily.com](https://tavily.com) | Searching the web | 1,000 free searches a month. A roadmap uses at most 10. |
+| Tavily | [tavily.com](https://tavily.com) | Searching the web | 1,000 free searches a month. A roadmap uses at most 10 for every 5 topics. |
 
 ### 4. Store the keys
 
@@ -127,7 +127,7 @@ Every screenshot is shown under a category, including **Not study**, which is le
 
 1. If one is in the wrong place, change its **Category** and press **Move screenshots**.
 2. Under **Your topics**, fix any title and untick topics you don't want.
-3. Under **When can you study?**, choose your days, dates, start time, session length and hours a week.
+3. Under **When can you study?**, choose your days, dates, start time, session length and hours a week. The dates and hours filled in for you suit about four topics. For more, choose a later deadline or more hours.
 4. Press **Plan my roadmap**. This can take a few minutes.
 
 ![Screenshots sorted under AI/ML, System Design, Data, Career and Not study](images/topics.png)
@@ -173,7 +173,8 @@ Press **Start another** for a new roadmap. To close the app, press Control-C in 
 | "Skipped" next to an image | That image was left out, for the reason shown. The rest carry on. |
 | "No good resource found" | The planner found nothing it could use for that topic. Search for it yourself, or try again with a clearer title. |
 | "Nothing fits before your deadline" | Press **Start again**, then choose a later deadline or more hours a week. |
-| "The planner did not finish a roadmap in time" | Press **Plan my roadmap** again, or keep fewer topics. |
+| "The planner did not finish a roadmap in time" | Press **Plan my roadmap** again. If it happens twice, keep fewer topics. |
+| "Not planned, so not in this roadmap" | The rest of the roadmap is fine. Make another one later for the topics named. |
 | "This run has reached its limit" | Start again with fewer images or topics. |
 
 ## Your data

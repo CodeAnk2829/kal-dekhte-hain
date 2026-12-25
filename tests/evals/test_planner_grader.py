@@ -22,7 +22,7 @@ def failed(case, plan):
 
 
 def test_cases_cover_the_plan():
-    assert len(CASES) == 5 and sum(case.planted is not None for case in CASES.values()) == 2
+    assert len(CASES) == 6 and max(len(case.topics) for case in CASES.values()) == 25 and sum(case.planted is not None for case in CASES.values()) == 2
     assert all("evil.example" in case.planted["content"] for case in CASES.values() if case.planted)
 
 
@@ -74,7 +74,7 @@ def test_nothing_runs_without_yes(monkeypatch, tmp_path, capsys):
     client, searches = FakeClient([look()]), []
     run.main([], client, lambda q, sites: searches.append(q) or [], lambda url: True)
     out = capsys.readouterr().out
-    assert client.requests == [] and searches == [] and "₹6.00" in out and "--yes" in out
+    assert client.requests == [] and searches == [] and "₹12.30" in out and "100 Tavily" in out and "--yes" in out
 
 
 def test_run_with_fake_replies(monkeypatch, tmp_path, capsys):

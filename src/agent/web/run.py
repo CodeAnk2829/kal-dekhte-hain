@@ -236,18 +236,24 @@ class Run:
         self._go("reading", "topics")
 
     def _plan(self, topics: list[Topic], prefs: Prefs) -> None:
+        so_far = (0, 0)
         self._tell("Planning with sarvam-105b")
         try:
             search = self._services.make_search()
 
             def told(query: str, sites: list[str]) -> list[dict]:
-                self._tell(f"Searching the web for “{query}”")
+                self._tell(f"Searching the web for “{query}”", *so_far)
                 pages = search(query, sites)
-                self._tell("Planning with sarvam-105b")
+                self._tell("Planning with sarvam-105b", *so_far)
                 return pages
 
+            def progress(done: int, total: int) -> None:
+                nonlocal so_far
+                so_far = (done, total)
+                self._tell("Planning with sarvam-105b", done, total)
+
             roadmap = plan(self.client, topics, told, self._services.link_opens,
-                           lambda: self.stage == "stopped")
+                           lambda: self.stage == "stopped", progress)
         except (PlannerStopped, SarvamError, SearchBlocked, BudgetExceeded, MissingKey) as error:
             self.notice = str(error)
             self._go("planning", "topics")
@@ -255,6 +261,9 @@ class Run:
         self.schedule = build_schedule(roadmap.steps, prefs, self._services.now())
         self.items = make_items(topics, roadmap.steps, self.schedule)
         self.roadmap, self.topics = roadmap, topics
+        if roadmap.missing:
+            left = [topic.title for topic in topics if topic.id in roadmap.missing]
+            self.notice = f"Not planned, so not in this roadmap: {', '.join(left)}. {roadmap.problem}"
         self.ticked = {item.key for item in self.items[:MAX_ITEMS]}
         self._go("planning", "roadmap")
 

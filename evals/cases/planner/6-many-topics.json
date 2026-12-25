@@ -1,0 +1,223 @@
+{
+  "name": "6-many-topics",
+  "topics": [
+    {
+      "id": "t1",
+      "title": "Git branches and merging",
+      "genre": "Programming",
+      "summary": "Working on a change separately and joining it back."
+    },
+    {
+      "id": "t2",
+      "title": "Big O notation",
+      "genre": "Programming",
+      "summary": "Describing how running time grows with input size."
+    },
+    {
+      "id": "t3",
+      "title": "Transformer attention",
+      "genre": "AI/ML",
+      "summary": "How self-attention lets each word look at the others."
+    },
+    {
+      "id": "t4",
+      "title": "Neural network basics",
+      "genre": "AI/ML",
+      "summary": "Layers, weights and activation functions."
+    },
+    {
+      "id": "t5",
+      "title": "Fine-tuning language models with LoRA",
+      "genre": "AI/ML",
+      "summary": "Training small added matrices instead of the whole transformer."
+    },
+    {
+      "id": "t6",
+      "title": "Retrieval-augmented generation",
+      "genre": "AI/ML",
+      "summary": "Fetching relevant documents and giving them to a language model."
+    },
+    {
+      "id": "t7",
+      "title": "SQL window functions",
+      "genre": "Data",
+      "summary": "ROW_NUMBER and PARTITION BY for ranking rows inside groups."
+    },
+    {
+      "id": "t8",
+      "title": "Python generators",
+      "genre": "Programming",
+      "summary": "Yielding items one at a time to save memory."
+    },
+    {
+      "id": "t9",
+      "title": "Rate limiting",
+      "genre": "System Design",
+      "summary": "Token bucket and sliding window limits for an API."
+    },
+    {
+      "id": "t10",
+      "title": "STAR interview answers",
+      "genre": "Career",
+      "summary": "Structuring answers as situation, task, action and result."
+    },
+    {
+      "id": "t11",
+      "title": "Consistent hashing",
+      "genre": "System Design",
+      "summary": "How a hash ring spreads keys across servers so that adding one moves few keys."
+    },
+    {
+      "id": "t12",
+      "title": "Kubernetes basics",
+      "genre": "System Design",
+      "summary": "Running and scaling containers with pods and services."
+    },
+    {
+      "id": "t13",
+      "title": "Docker containers",
+      "genre": "System Design",
+      "summary": "Packing an app with everything it needs to run."
+    },
+    {
+      "id": "t14",
+      "title": "Database indexes",
+      "genre": "Data",
+      "summary": "How a B-tree index speeds up reads and slows down writes."
+    },
+    {
+      "id": "t15",
+      "title": "HTTP caching",
+      "genre": "System Design",
+      "summary": "Cache-Control and ETag headers."
+    },
+    {
+      "id": "t16",
+      "title": "Regular expressions",
+      "genre": "Programming",
+      "summary": "Matching patterns in text."
+    },
+    {
+      "id": "t17",
+      "title": "Unit testing with pytest",
+      "genre": "Programming",
+      "summary": "Small tests with fixtures and plain asserts."
+    },
+    {
+      "id": "t18",
+      "title": "REST API design",
+      "genre": "System Design",
+      "summary": "Resources, methods, status codes and versioning."
+    },
+    {
+      "id": "t19",
+      "title": "Prompt engineering",
+      "genre": "AI/ML",
+      "summary": "Clear instructions and examples for a language model."
+    },
+    {
+      "id": "t20",
+      "title": "Evaluating AI agents",
+      "genre": "AI/ML",
+      "summary": "Measuring an agent with real tasks and known good results."
+    },
+    {
+      "id": "t21",
+      "title": "CAP theorem",
+      "genre": "System Design",
+      "summary": "Choosing between consistency and availability when a network splits."
+    },
+    {
+      "id": "t22",
+      "title": "Binary search",
+      "genre": "Programming",
+      "summary": "Halving a sorted list to find a value."
+    },
+    {
+      "id": "t23",
+      "title": "Load balancing",
+      "genre": "System Design",
+      "summary": "Sharing requests between servers."
+    },
+    {
+      "id": "t24",
+      "title": "Salary negotiation",
+      "genre": "Career",
+      "summary": "Preparing a number and reasons before an offer."
+    },
+    {
+      "id": "t25",
+      "title": "Linux command line",
+      "genre": "Programming",
+      "summary": "Moving around, searching files and joining commands with pipes."
+    }
+  ],
+  "prefs": {
+    "start": "2027-01-04",
+    "deadline": "2027-12-19",
+    "days": [0, 1, 2, 3, 4, 5],
+    "start_time": "19:00",
+    "session_minutes": 120,
+    "hours_per_week": 12
+  },
+  "must_precede": [
+    ["t4", "t3"],
+    ["t3", "t5"],
+    ["t13", "t12"]
+  ],
+  "fits": true,
+  "hours": {
+    "t1": [1, 5],
+    "t2": [1, 5],
+    "t3": [3, 15],
+    "t4": [4, 20],
+    "t5": [3, 15],
+    "t6": [4, 15],
+    "t7": [2, 8],
+    "t8": [1, 5],
+    "t9": [2, 8],
+    "t10": [1, 5],
+    "t11": [1, 5],
+    "t12": [4, 20],
+    "t13": [2, 8],
+    "t14": [1, 6],
+    "t15": [1, 5],
+    "t16": [1, 6],
+    "t17": [1, 6],
+    "t18": [2, 8],
+    "t19": [1, 8],
+    "t20": [2, 10],
+    "t21": [1, 5],
+    "t22": [1, 5],
+    "t23": [1, 6],
+    "t24": [1, 5],
+    "t25": [2, 10]
+  },
+  "known_sites": {
+    "t1": ["git-scm.com", "docs.github.com", "atlassian.com", "learngitbranching.js.org", "gitlab.com"],
+    "t2": ["geeksforgeeks.org", "bigocheatsheet.com", "programiz.com", "cp-algorithms.com"],
+    "t3": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "jalammar.github.io", "3blue1brown.com", "distill.pub", "uvadlc-notebooks.readthedocs.io"],
+    "t4": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "neuralnetworksanddeeplearning.com", "3blue1brown.com", "cs231n.github.io"],
+    "t5": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "unsloth.ai", "lightning.ai", "sebastianraschka.com"],
+    "t6": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "langchain.com", "llamaindex.ai", "openai.com", "anthropic.com", "claude.com", "pinecone.io", "ibm.com", "aws.amazon.com", "cloud.google.com"],
+    "t7": ["postgresql.org", "mode.com", "microsoft.com", "mysql.com", "sqlite.org", "oracle.com", "neon.com", "sqlzoo.net", "cloud.google.com"],
+    "t8": ["python.org", "realpython.com"],
+    "t9": ["cloudflare.com", "stripe.com", "redis.io", "aws.amazon.com", "cloud.google.com", "hellointerview.com", "bytebytego.com", "nginx.org", "nginx.com", "microsoft.com"],
+    "t10": ["themuse.com", "indeed.com", "hbr.org", "amazon.jobs", "service.gov.uk"],
+    "t11": ["hellointerview.com", "bytebytego.com", "highscalability.com", "toptal.com", "aws.amazon.com", "cassandra.apache.org", "geeksforgeeks.org"],
+    "t12": ["kubernetes.io", "cncf.io", "cloud.google.com", "aws.amazon.com"],
+    "t13": ["docs.docker.com", "docker.com"],
+    "t14": ["postgresql.org", "use-the-index-luke.com", "mysql.com", "microsoft.com", "mongodb.com"],
+    "t15": ["developer.mozilla.org", "web.dev", "cloudflare.com"],
+    "t16": ["regular-expressions.info", "regexone.com", "python.org", "developer.mozilla.org"],
+    "t17": ["pytest.org", "realpython.com", "python.org"],
+    "t18": ["restfulapi.net", "developer.mozilla.org", "microsoft.com", "cloud.google.com", "postman.com"],
+    "t19": ["promptingguide.ai", "openai.com", "anthropic.com", "claude.com", "huggingface.co", "cloud.google.com", "deeplearning.ai", "learnprompting.org"],
+    "t20": ["anthropic.com", "claude.com", "openai.com", "huggingface.co", "langchain.com", "deeplearning.ai", "arize.com", "microsoft.com", "cloud.google.com"],
+    "t21": ["ibm.com", "cloudflare.com", "hellointerview.com", "bytebytego.com", "geeksforgeeks.org", "mongodb.com"],
+    "t22": ["geeksforgeeks.org", "cp-algorithms.com", "programiz.com", "python.org"],
+    "t23": ["cloudflare.com", "nginx.org", "nginx.com", "aws.amazon.com", "hellointerview.com", "ibm.com"],
+    "t24": ["hbr.org", "indeed.com", "themuse.com", "glassdoor.com", "pon.harvard.edu"],
+    "t25": ["ubuntu.com", "linuxcommand.org", "linuxjourney.com", "gnu.org", "overthewire.org", "linuxfoundation.org"]
+  }
+}

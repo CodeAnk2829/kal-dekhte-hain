@@ -64,7 +64,7 @@ Enforced by code. A prompt instruction never counts as a guardrail.
 | Invented or dead links | A link must come from this run's search results and must open. |
 | Harmful address | The link checker allows public http(s) only, and re-checks after each redirect. |
 | Unwanted or duplicate items | Exact items approved first. At most 60 per run. IDs are recorded, so undo removes only those. |
-| Runaway cost | 50 images, 12 planner turns, 10 searches, ₹25 per run, ₹900 in total, warning at ₹500. |
+| Runaway cost | 50 images, 12 planner turns and 10 searches for every 5 topics, ₹25 per run, ₹900 in total, warning at ₹500. |
 | Secrets in logs | Logs hold counts, tool names and costs, never image text or keys. |
 
 **Limits:** the privacy check will miss some images, including private chats, so approval is the real safeguard. The folder and calendar limits are enforced by our code, not by macOS. The agent does not check for clashes with existing calendar events.

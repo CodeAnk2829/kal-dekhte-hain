@@ -14,7 +14,7 @@
 
 - Models: `gemma4` (reader), `sarvam-105b` (planner), at `https://api.sarvam.ai/v2/chat/completions`.
 - Prices per 1M tokens, checked 25 Dec 2026: `gemma4` ₹35 in / ₹90 out; `sarvam-105b` ₹10 / ₹25; `deepseekv4.1-flash-1214` ₹14 / ₹55. For estimates only: the client reads live prices.
-- Caps: 50 images, 12 planner turns, 10 searches, 60 items, ₹25 per run, ₹900 total, warning at ₹500.
+- Caps: 50 images, 12 planner turns and 10 searches for every 5 topics, 60 items, ₹25 per run, ₹900 total, warning at ₹500.
 - Only `folder_gate.py` opens user files. Only `sarvam_api/client.py` calls Sarvam. Only `apple/store.py` touches EventKit.
 - Tests never call a paid API. Paid evals print an estimate and need `--yes`.
 - Real screenshots, labels, caches and run data are git-ignored. Keys live in the Keychain.
@@ -397,6 +397,7 @@ def test_stop_button_ends_the_loop(scripted):
 
 **Changed after the first real run:**
 - The planner names 3 to 5 trusted sites for each search, because open searches returned mostly small blogs. Searching without sites is the fallback.
+- More than five topics are first put in study order, then planned five at a time. A roadmap for about 25 topics was too long for one reply, so it was cut off on every try. Finished groups are kept if a later one fails.
 - It is no longer told how much time the person has. It filled the total instead of judging each topic.
 - New checks in the planner test: well-known sources, English pages and sensible hours.
 

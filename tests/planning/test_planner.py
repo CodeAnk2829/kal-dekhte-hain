@@ -215,3 +215,81 @@ def test_stop_between_searches():
 def test_no_topics_costs_nothing():
     client = Scripted([GOOD])
     assert run(client, topics=[]).steps == [] and client.requests == []
+
+
+MANY = [Topic(f"t{n}", f"Topic {n}", "Data", "About it.", []) for n in range(1, 30)]
+
+
+class LimitedModel:
+    """Like the real model: a roadmap for many topics at once is too long, so the reply is cut off."""
+
+    def __init__(self, order=None, broken=(), error=BadOutput("cut off")):
+        self.order, self.broken, self.error = order, set(broken), error
+        self.groups, self.calls = [], 0
+
+    def chat(self, model, messages, *, tools, **_):
+        self.calls += 1
+        ids = [topic["id"] for topic in json.loads(messages[1]["content"])["topics"]]
+        if tools[0]["function"]["name"] == "submit_order":
+            if isinstance(self.order, Exception):
+                raise self.order
+            return Scripted([call("submit_order", {"topic_ids": ids if self.order is None else self.order})]).chat("", [])
+        if len(ids) > 8 or self.broken & set(ids):
+            raise self.error
+        if messages[-1]["role"] != "tool":
+            return Scripted([look()]).chat("", [])
+        self.groups.append(ids)
+        return Scripted([submit(*[entry(i) for i in ids])]).chat("", [])
+
+
+def planned(result):
+    return [step.topic_id for step in result.steps]
+
+
+def test_many_topics_are_planned_in_groups():
+    client = LimitedModel()
+    result = run(client, topics=MANY)
+    assert planned(result) == [t.id for t in MANY] and result.missing == []
+    assert max(map(len, client.groups)) == 5 and client.calls < 20
+
+
+def test_many_topics_are_put_in_study_order_first():
+    backwards = [t.id for t in reversed(MANY)]
+    assert planned(run(LimitedModel(order=backwards), topics=MANY)) == backwards
+
+
+@pytest.mark.parametrize("order", [["t9", "t9", "made-up", 5, ["x"]], "nonsense", BadOutput("cut off")])
+def test_poor_order_loses_no_topics(order):
+    result = planned(run(LimitedModel(order=order), topics=MANY))
+    assert sorted(result) == sorted(t.id for t in MANY)
+    assert result[0] == ("t9" if isinstance(order, list) else "t1")
+
+
+def test_group_that_fails_does_not_lose_the_others():
+    result = run(LimitedModel(broken=["t7"]), topics=MANY)
+    assert result.missing == ["t6", "t7", "t8", "t9", "t10"] and len(result.steps) == 24
+
+
+def test_running_out_of_money_keeps_what_is_done():
+    client = LimitedModel(broken=["t7"], error=BudgetExceeded("limit"))
+    result = run(client, topics=MANY)
+    assert planned(result) == ["t1", "t2", "t3", "t4", "t5"] and len(result.missing) == 24
+    assert len(client.groups) == 1  # nothing more was tried
+
+
+def test_nothing_planned_is_an_error():
+    with pytest.raises(BudgetExceeded):
+        run(LimitedModel(broken=["t1"], error=BudgetExceeded("limit")), topics=MANY)
+
+
+def test_stop_during_many_topics_ends_the_run():
+    client = LimitedModel()
+    with pytest.raises(PlannerStopped):
+        run(client, topics=MANY, should_stop=lambda: len(client.groups) == 2)
+    assert len(client.groups) == 2
+
+
+def test_progress_counts_topics():
+    seen = []
+    plan(LimitedModel(), MANY[:12], lambda q, s: [PAGE], lambda url: True, lambda: False, lambda *p: seen.append(p))
+    assert seen == [(0, 12), (5, 12), (10, 12)]
