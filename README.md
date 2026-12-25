@@ -6,9 +6,9 @@ This Mac agent makes that tomorrow happen. It reads the screenshots you choose, 
 
 Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` plans the roadmap, both through the Sarvam API.
 
-[![Watch the demo: saved posts, and the name in Hindi, with a play button](docs/images/demo.png)](docs/kal-dekhte-hain_final_demo.mp4)
+https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 
-[Watch the one-minute demo](docs/kal-dekhte-hain_final_demo.mp4), with sound. It uses made-up posts, prepared AI replies and a stand-in calendar, and the waits are shortened.
+A one-minute demo, with sound. It uses made-up posts, prepared AI replies and a stand-in calendar, and the waits are shortened.
 
 ## How it works
 
