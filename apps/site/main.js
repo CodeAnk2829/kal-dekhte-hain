@@ -94,3 +94,10 @@ for (const block of document.querySelectorAll("pre")) {
   });
   block.append(button);
 }
+
+// The robot is an extra, so it loads last, and not at all when the visitor is saving data
+if (!navigator.connection?.saveData) {
+  const load = () => import("./robot.js").catch(() => {});
+  if (document.readyState === "complete") load();
+  else addEventListener("load", load);
+}
