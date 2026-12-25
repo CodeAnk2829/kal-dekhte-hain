@@ -283,7 +283,7 @@ def test_same_topic_is_merged():
 
 Rules: one session a day, on allowed days, at `start_time`; weeks run Monday to Sunday; a topic starts in a new session; its last session may be shorter; the deadline day counts. When a topic cannot fully fit, it and every later topic are unscheduled.
 
-- [ ] **Step 1: Write failing tests.** Preferences: 4 to 17 January 2027, Mon/Wed/Fri, 19:00, 60 minutes, 3 hours a week.
+- [x] **Step 1: Write failing tests.** Preferences: 4 to 17 January 2027, Mon/Wed/Fri, 19:00, 60 minutes, 3 hours a week.
 
 ```python
 def test_places_topics_in_order():
@@ -308,7 +308,9 @@ def test_skips_times_already_past():
     assert s.sessions[0].start.day == 6
 ```
 
-- [ ] **Step 2:** Run, expect FAIL. Implement. Run, expect PASS. Commit `feat: turn study hours into dates`.
+- [x] **Step 2:** Run, expect FAIL. Implement. Run, expect PASS. Commit `feat: turn study hours into dates`.
+
+**Decided while building:** sessions are at least 15 minutes, so a topic can run up to 14 minutes over. A session is shortened when that uses up the week's hours. Settings that can't work raise `ValueError` with a message Task 9 can show. The user's existing calendar is not read, so Task 9 must say that sessions can overlap other events.
 
 ---
 

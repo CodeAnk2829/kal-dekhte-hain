@@ -2,7 +2,7 @@
 
 Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure that *kal* actually comes: it reads the screenshots you choose, groups what you meant to study, and turns it into a dated roadmap in Reminders and Calendar.
 
-**Status:** the folder limit, privacy check, Sarvam client and screenshot reader are built. The reader has not been tested on real screenshots yet. The planner, calendar and approval pages are not built yet.
+**Status:** the folder limit, privacy check, Sarvam client, screenshot reader and scheduler are built. The reader has not been tested on real screenshots yet. The planner, calendar and approval pages are not built yet.
 
 - [Design](docs/2026-12-25-kal-dekhte-hain-design.md)
 - [Build plan](docs/2026-12-25-kal-dekhte-hain-plan.md)
