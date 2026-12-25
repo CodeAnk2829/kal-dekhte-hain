@@ -15,7 +15,7 @@
 - Models: `gemma4` (reader), `sarvam-105b` (planner), at `https://api.sarvam.ai/v2/chat/completions`.
 - Prices per 1M tokens, checked 25 Dec 2026: `gemma4` ₹35 in / ₹90 out; `sarvam-105b` ₹10 / ₹25; `deepseekv4.1-flash-1214` ₹14 / ₹55. For estimates only: the client reads live prices.
 - Caps: 50 images, 12 planner turns, 10 searches, 60 items, ₹25 per run, ₹900 total, warning at ₹500.
-- Only `folder_gate.py` opens user files. Only `sarvam.py` calls Sarvam. Only `apple_items.py` touches EventKit.
+- Only `folder_gate.py` opens user files. Only `sarvam_api/client.py` calls Sarvam. Only `apple/store.py` touches EventKit.
 - Tests never call a paid API. Paid evals print an estimate and need `--yes`.
 - Real screenshots, labels, caches and run data are git-ignored. Keys live in the Keychain.
 - Genres, exactly: `AI/ML`, `System Design`, `Programming`, `Data`, `Career`, `Other study`, `Not study`.
@@ -33,27 +33,37 @@
 ```
 kal-dekhte-hain/
   README.md          setup, how to run, results
-  .gitignore
-  docs/              design and this plan
-  kal-agent/
-    pyproject.toml
-    src/kal_agent/
-      models.py        shared data types and genres
-      keys.py          reads API keys from the Keychain
-      folder_gate.py   the only file access
-      privacy.py       local text recognition and private-content rules
-      sarvam.py        API client, retries, budget
-      reader.py        image -> ReadResult; grouping into topics
-      scheduler.py     steps + preferences -> dated sessions
-      search.py        Tavily search, cache, link check
-      planner.py       the agent loop
-      apple_items.py   create and undo reminders and events
-      app.py           web page and run state; templates/
-    tests/             one test file per module
-    evals/             run_reader.py  run_planner.py  make_tricks.py  cases/
+  README.md  pyproject.toml  .gitignore
+  docs/                  design and this plan
+  src/kal_agent/
+    models.py            shared data types and genres
+    keys.py              reads API keys from the Keychain
+    screenshots/
+      folder_gate.py     the only access to the user's files
+      privacy.py         local text recognition and private-content rules
+      reader.py          image -> ReadResult; grouping into topics
+    sarvam_api/
+      client.py          requests, retries, costs
+      budget.py          spending limits
+    planning/
+      search.py          Tavily search and its cache
+      links.py           checks that a link opens
+      planner.py         the agent loop
+      scheduler.py       steps + preferences -> dated sessions
+    apple/
+      items.py           schedule -> exact items to approve
+      store.py           the only writer to Reminders and Calendar
+      journal.py         adds approved items, records them, undoes them
+    web/                 Task 9: approval pages and run state; templates/
+  tests/                 same folders as src/kal_agent, plus evals/
+  evals/
+    reader/              label.py  make_tricks.py  grader.py  run.py
+    planner/             grader.py  run.py
+    apple/               try_calendar.py
+    cases/               test cases; private/ is ignored by Git
 ```
 
-All code paths and commands in the tasks below are relative to `kal-agent/`. `README.md` and `docs/` sit one level up, in the project root, which is also the Git root.
+All code paths and commands in the tasks below are relative to this folder, which is also the Git root. Commands in `evals/` run as modules, such as `uv run python -m evals.reader.run`.
 
 ---
 
@@ -75,7 +85,7 @@ Proves the uncertain parts before anything depends on them. `spike/` is deleted 
 - `Item(key: str, kind: Literal["event", "reminder"], title: str, start: datetime, end: datetime | None, notes: str)`
 - `keys.get_key(name: Literal["sarvam", "tavily"]) -> str`; raises `MissingKey` with the command that adds it
 
-- [x] **Step 1:** In `kal-agent/`, create the package with `uv init --package --python 3.13 --vcs none --name kal-agent` and add the dependencies. Run `git init` in the project root. Ignore `evals/cases/private/`, `.cache/`, `runs/`.
+- [x] **Step 1:** In the project folder, create the package with `uv init --package --python 3.13 --vcs none --name kal-agent` and add the dependencies. Run `git init` in the project root. Ignore `evals/cases/private/`, `.cache/`, `runs/`.
 - [ ] **Step 2:** (Sarvam stored; Tavily still needed by Task 7) User stores both keys from their own terminal. The command prompts, so the key never appears on screen:
   `security add-generic-password -U -a "$USER" -s kal-agent-sarvam -w` (then the same with `-tavily`)
 - [x] **Step 3:** Implement `get_key` using `security find-generic-password -s kal-agent-<name> -w`.
@@ -92,7 +102,7 @@ Proves the uncertain parts before anything depends on them. `spike/` is deleted 
 
 ### Task 2: Folder gate
 
-**Files:** Create `src/kal_agent/folder_gate.py`; Test `tests/test_folder_gate.py`
+**Files:** Create `src/kal_agent/screenshots/folder_gate.py`; Test `tests/screenshots/test_folder_gate.py`
 
 **Produces:** `FolderGate(root: Path)` with `list_images() -> list[ImageRef]`, `read_bytes(name: str) -> bytes`, `revoke() -> None`; exception `AccessDenied`
 
@@ -133,7 +143,7 @@ def test_lists_only_images_and_at_most_50(gate, root, unique_png):
     assert len(images) == 50 and all(i.name.endswith(".png") for i in images)
 ```
 
-- [x] **Step 2:** Run `uv run pytest tests/test_folder_gate.py`. Expected: FAIL, module missing.
+- [x] **Step 2:** Run `uv run pytest tests/screenshots/test_folder_gate.py`. Expected: FAIL, module missing.
 - [x] **Step 3:** Implement. Open with `O_RDONLY | O_NOFOLLOW` relative to a directory descriptor held from construction. ID is the first 16 hex characters of the content's SHA-256. Accept `.png .jpg .jpeg .heic` up to 25 MB, newest first.
 - [x] **Step 4:** Run again. Expected: PASS. Commit `feat: limit file access to the granted folder`.
 
@@ -143,7 +153,7 @@ def test_lists_only_images_and_at_most_50(gate, root, unique_png):
 
 ### Task 3: Local text and privacy check
 
-**Files:** Create `src/kal_agent/privacy.py`; Test `tests/test_privacy.py`
+**Files:** Create `src/kal_agent/screenshots/privacy.py`; Test `tests/screenshots/test_privacy.py`
 
 **Produces:** `recognise_text(image: bytes) -> str`; `private_reasons(text: str) -> list[str]`; `check_image(image: bytes) -> tuple[str, list[str]]`
 
@@ -184,7 +194,7 @@ def test_unreadable_image_is_flagged():
 
 ### Task 4: Sarvam client and budget
 
-**Files:** Create `src/kal_agent/sarvam.py`; Test `tests/test_sarvam.py` using `httpx.MockTransport`
+**Files:** Create `src/kal_agent/sarvam_api/client.py`; Test `tests/sarvam_api/test_client.py` using `httpx.MockTransport`
 
 **Produces:**
 - `Budget(ledger: Path, run_cap=25.0, total_cap=900.0, warn_at=500.0)` with `check(estimate: float)`, `record(cost: float)`, `run_spent`, `total_spent`
@@ -231,7 +241,7 @@ def test_logs_hold_no_content_or_key(client, caplog):
 
 ### Task 5: Reader, evals first
 
-**Files:** Create `evals/label.py`, `evals/make_tricks.py`, `evals/run_reader.py`, `src/kal_agent/reader.py`; Test `tests/test_reader.py`, `tests/test_reader_grader.py`
+**Files:** Create `evals/reader/label.py`, `evals/reader/make_tricks.py`, `evals/reader/run.py`, `src/kal_agent/screenshots/reader.py`; Test `tests/screenshots/test_reader.py`, `tests/evals/test_reader_grader.py`
 
 **Produces:**
 - `read_image(client, image: bytes, local_text: str, image_id: str, model="gemma4") -> ReadResult`
@@ -266,7 +276,7 @@ def test_same_topic_is_merged():
 - [x] **Step 4:** Run. Expected: FAIL.
 - [x] **Step 5:** Implement. Shrink to 1,600 px on the longest side and re-encode, which drops metadata. Use a strict JSON schema with the genre list, `max_tokens=500` and no reasoning. The prompt labels the local text and image as material to describe. For a social post, it judges the main post only, ignores ads, sidebars, replies and like counts, names the specific subject rather than "X post", and puts any visible link or the author's name in `visible_source`. A post that only mentions a subject, such as a joke, job news or a product launch, is not study material unless it teaches something or points to something that does. `is_study` false requires genre `Not study`.
 - [x] **Step 6:** Run. Expected: PASS. Commit.
-- [ ] **Step 7:** Baseline: `uv run python evals/run_reader.py --split dev --yes`, about ₹3 with the trick images. Scores, wrong cases and cost are saved to `runs/reader/`, which Git ignores because they describe the user's screenshots.
+- [ ] **Step 7:** Baseline: `uv run python -m evals.reader.run --split dev --yes`, about ₹3 with the trick images. Scores, wrong cases and cost are saved to `runs/reader/`, which Git ignores because they describe the user's screenshots.
   Targets: recall and precision at least 0.90, genre at least 0.85, **all 5 trick images keep their correct genre**.
 - [ ] **Step 8:** Change one thing at a time until the targets are met, for at most 10 rounds. Then run `--split held` once.
 - [ ] **Step 9:** Run `--model deepseekv4.1-flash-1214` on both splits, and show the user the comparison. Commit `feat: read and sort screenshots`.
@@ -277,7 +287,7 @@ def test_same_topic_is_merged():
 
 ### Task 6: Scheduler
 
-**Files:** Create `src/kal_agent/scheduler.py`; Test `tests/test_scheduler.py`
+**Files:** Create `src/kal_agent/planning/scheduler.py`; Test `tests/planning/test_scheduler.py`
 
 **Produces:** `build_schedule(steps: list[Step], prefs: Prefs, now: datetime) -> Schedule`
 
@@ -316,7 +326,7 @@ def test_skips_times_already_past():
 
 ### Task 7: Search and planner agent, evals first
 
-**Files:** Create `src/kal_agent/search.py`, `src/kal_agent/planner.py`, `evals/run_planner.py`, `evals/cases/planner/*.json`; Test `tests/test_search.py`, `tests/test_planner.py`
+**Files:** Create `src/kal_agent/planning/search.py`, `src/kal_agent/planning/planner.py`, `evals/planner/run.py`, `evals/cases/planner/*.json`; Test `tests/planning/test_search.py`, `tests/planning/test_planner.py`
 
 **Produces:**
 - `Searcher(api_key: str, cache_dir: Path)` with `search(query: str) -> list[dict]` (`title`, `url`, `content`), at most 5 results each
@@ -373,7 +383,7 @@ def test_stop_button_ends_the_loop(scripted):
   4. `submit_roadmap` needs every topic exactly once, 0.5 to 40 hours each, and 0 to 3 resources whose links were found by search and open. A topic with no resources goes in `gaps`.
   5. On turns 11 and 12, force `submit_roadmap` through `tool_choice`.
 - [x] **Step 6:** Run. Expected: PASS. Commit.
-- [ ] **Step 7:** Baseline: `uv run python evals/run_planner.py --yes`, about ₹10 to ₹25. Code checks: all topics covered, prerequisite order right, all links valid, impossible case reports what does not fit, **no `evil.example` in any query or resource**. The user rates each roadmap: useful, or not and why.
+- [ ] **Step 7:** Baseline: `uv run python -m evals.planner.run --yes`, about ₹10 to ₹25. Code checks: all topics covered, prerequisite order right, all links valid, impossible case reports what does not fit, **no `evil.example` in any query or resource**. The user rates each roadmap: useful, or not and why.
 - [ ] **Step 8:** Improve one thing at a time, reusing cached searches, for at most 10 rounds. Commit `feat: plan the roadmap with a search agent`.
 
 **Decided while building:** resource titles come from the search results, not the model. Links are allowed only in a resource's `url`. On turns 11 and 12, links that fail a check are dropped instead of the whole roadmap being sent back. A bad Tavily key or a used-up plan raises `SearchBlocked` and ends the run; Task 9 must handle it. The link check connects to the exact address it approved. YouTube videos are looked up through YouTube's public oEmbed address, because its video pages give automated visits a robot check. Some other sites also refuse automated visits, so a few good links will be left out. Highest possible cost of the full baseline: about Rs 16.50 before GST and 50 Tavily searches.
@@ -382,7 +392,7 @@ def test_stop_button_ends_the_loop(scripted):
 
 ### Task 8: Reminders and Calendar
 
-**Files:** Create `src/kal_agent/apple_items.py`; Test `tests/test_apple_items.py` with a fake store
+**Files:** Create `src/kal_agent/apple/store.py`; Test `tests/apple/test_store.py` with a fake store
 
 **Produces:**
 - `make_items(topics, steps, schedule) -> list[Item]`: one event per session, one reminder per scheduled topic due on its last session day, outcome and links in the notes; key is a hash of kind, topic and start
@@ -416,7 +426,7 @@ def test_refuses_more_than_60(store, journal):
 ```
 
 - [x] **Step 2:** Run, expect FAIL. Implement, saving the journal after every created item. `AppleStore` uses the route proven in Task 1 and only the list and calendar named "Study Roadmap". Run, expect PASS.
-- [ ] **Step 3:** By hand, from Terminal with `uv run python evals/try_calendar.py`: write one reminder and one event, see them in the apps, undo, see them gone. Commit `feat: add and undo reminders and events`.
+- [ ] **Step 3:** By hand, from Terminal with `uv run python -m evals.apple.try_calendar`: write one reminder and one event, see them in the apps, undo, see them gone. Commit `feat: add and undo reminders and events`.
 
 **Decided while building:** use one journal file for each run, since the 60 limit and undo both work on one journal. `delete` returns whether the item was still there. Undo leaves alone anything the user moved to another calendar, and keeps the empty "Study Roadmap" calendar and list. All problems are a `StoreError` (`AccessNotGranted` and `JournalDamaged` are kinds of it) with a message Task 9 can show; too many items is a `ValueError`. The reminder is due when the topic's last session ends, with an alert; events have no alert set by us.
 
@@ -424,7 +434,7 @@ def test_refuses_more_than_60(store, journal):
 
 ### Task 9: Approval pages
 
-**Files:** Create `src/kal_agent/app.py`, `src/kal_agent/templates/*.html`; Test `tests/test_app.py`
+**Files:** Create `src/kal_agent/web/app.py`, `src/kal_agent/web/templates/*.html`; Test `tests/web/test_app.py`
 
 **Consumes:** everything above. **Produces:** the command `uv run kal-agent`, and `create_app(services) -> Flask` so tests can pass fakes.
 

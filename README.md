@@ -7,6 +7,18 @@ Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure th
 - [Design](docs/2026-12-25-kal-dekhte-hain-design.md)
 - [Build plan](docs/2026-12-25-kal-dekhte-hain-plan.md)
 
+## Where things are
+
+| Folder | What it does |
+|---|---|
+| `src/kal_agent/screenshots/` | Opens the folder you allow, checks for private content, reads each image |
+| `src/kal_agent/sarvam_api/` | Talks to Sarvam and enforces the spending limits |
+| `src/kal_agent/planning/` | Searches the web, checks links, plans the roadmap, sets the dates |
+| `src/kal_agent/apple/` | Adds approved items to Reminders and Calendar, and undoes them |
+| `evals/` | Measures how good the reader and planner are |
+| `tests/` | Checks the code, with no network and no credits |
+| `docs/` | Design and build plan |
+
 ## Models
 
 Both run through one Sarvam API key: `gemma4` reads the screenshots and `sarvam-105b` plans the roadmap.
@@ -27,7 +39,6 @@ Needs macOS and [uv](https://docs.astral.sh/uv/).
 3. Run the tests. They use no API credits.
 
    ```bash
-   cd kal-agent
    uv run pytest
    ```
 
@@ -47,19 +58,19 @@ Start the agent from the Terminal app, because macOS ties Calendar and Reminders
 
 ## Test the screenshot reader
 
-Run these from `kal-agent/`.
+Run these from this folder.
 
 1. Put about 30 screenshots with nothing private in them into `evals/cases/private/reader/`. Git ignores this folder.
-2. Mark them on a page that stays on your Mac: `uv run python evals/label.py`
-3. See the highest possible cost, sending nothing: `uv run python evals/run_reader.py --split dev`
+2. Mark them on a page that stays on your Mac: `uv run python -m evals.reader.label`
+3. See the highest possible cost, sending nothing: `uv run python -m evals.reader.run --split dev`
 4. Send them to Sarvam and score the answers, using credits: add `--yes`
 
 A random third is kept aside as `held` and should be run only once, at the end. Results are saved in `runs/reader/`, which Git also ignores.
 
 ## Test the planner
 
-Needs a Tavily key, see the setup section. Run from `kal-agent/`: `uv run python evals/run_planner.py` shows the highest possible cost and sends nothing. Add `--yes` to run it, or `--case 1-one-topic --yes` for a single roadmap. The topics are made up. Results are saved in `runs/planner/`.
+Needs a Tavily key, see the setup section. `uv run python -m evals.planner.run` shows the highest possible cost and sends nothing. Add `--yes` to run it, or `--case 1-one-topic --yes` for a single roadmap. The topics are made up. Results are saved in `runs/planner/`.
 
 ## Try Reminders and Calendar
 
-Run this from the Terminal app, in `kal-agent/`: `uv run python evals/try_calendar.py`. It adds one test event and one test reminder to "Study Roadmap", waits for you to look, then removes them.
+Run this from the Terminal app: `uv run python -m evals.apple.try_calendar`. It adds one test event and one test reminder to "Study Roadmap", waits for you to look, then removes them.
