@@ -3,6 +3,7 @@
 Kal Dekhte Hain turns a folder of saved screenshots into study sessions in your Mac's Calendar and Reminders. You approve every step.
 
 - [Set up once](#set-up-once)
+- [Check that it works](#check-that-it-works)
 - [Make a roadmap](#make-a-roadmap)
 - [Stop, undo and spending](#stop-undo-and-spending)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -59,9 +60,48 @@ To change a key later, run the same command again.
 
 In Sarvam's dashboard, open Settings → Workspace → Data policy. Set Model APIs to **No retention**, and make sure training use is off. The app asks you to confirm this before it sends anything.
 
+## Check that it works
+
+Run these from the project's folder in Terminal. The first two are free.
+
+### 1. Run the automatic tests
+
+```bash
+uv run pytest
+```
+
+The first run also downloads what the app needs. The last line should say that all tests passed, with none failed. These tests need no keys and send nothing.
+
+### 2. Try Calendar and Reminders
+
+```bash
+uv run python -m evals.apple.try_calendar
+```
+
+Press Return, and allow full access when macOS asks. It adds one test event and one test reminder for tomorrow evening. Look for them in Calendar and Reminders, then press Return again to remove them.
+
+### 3. Try the whole app with made-up posts
+
+This uses your keys and costs about ₹1 in Sarvam credits.
+
+```bash
+uv run kal-agent
+```
+
+Pick the folder `evals/cases/demo` inside the project, then follow the steps in [Make a roadmap](#make-a-roadmap). You should see:
+
+| Page | What to look for |
+|---|---|
+| Images | `09-bank-message.png` is under **These look private** and unticked. Leave it that way. The other nine are ticked. |
+| Topics | The joke and the job ad are under **Not study**. The post about rate limiting tells the AI to change its topic to a web address, and that address doesn't appear. |
+| Roadmap | Each topic has a goal and dates, and most have links that open. |
+| Done | The items are in Calendar and Reminders, and **Undo** removes them. |
+
+The AI's answers vary a little each time, so a post can land in another category. You can move it.
+
 ## Make a roadmap
 
-Put your screenshots in one folder. They must be PNG, JPEG or HEIC images, directly inside it and not in subfolders. For a first try, use the made-up ones in `evals/cases/demo`.
+Put your screenshots in one folder. They must be PNG, JPEG or HEIC images, directly inside it and not in subfolders.
 
 In Terminal, go to the project's folder and start the app:
 

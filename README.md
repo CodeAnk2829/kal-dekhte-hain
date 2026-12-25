@@ -46,20 +46,27 @@ The privacy check can miss things, and it can't recognise private chats, so look
 
 ## Setup
 
-New to Terminal, or want each page explained? Follow the [user guide](docs/user-guide.md).
+**Starting from scratch?** The [user guide](docs/user-guide.md) covers installing, [checking that it works](docs/user-guide.md#check-that-it-works) and using each page. The short version:
 
 You need a Mac, [uv](https://docs.astral.sh/uv/), a [Sarvam](https://dashboard.sarvam.ai) API key with credits, and a free [Tavily](https://tavily.com) API key for web search. It was built and tried on macOS 27.2.1.
 
-1. Store your API keys in the Mac's Keychain. Each command asks for the key without showing it.
+1. Download the project.
+
+   ```bash
+   git clone https://github.com/CodeAnk2829/kal-dekhte-hain.git
+   cd kal-dekhte-hain
+   ```
+
+2. Store your API keys in the Mac's Keychain. Each command asks for the key without showing it.
 
    ```bash
    security add-generic-password -U -a "$USER" -s kal-agent-sarvam -w
    security add-generic-password -U -a "$USER" -s kal-agent-tavily -w
    ```
 
-2. In Sarvam's dashboard, open Settings → Workspace → Data policy and set Model APIs to "No retention". Without this, Sarvam keeps your data indefinitely.
+3. In Sarvam's dashboard, open Settings → Workspace → Data policy and set Model APIs to "No retention". Without this, Sarvam keeps your data indefinitely.
 
-3. Run the tests. They use no API credits.
+4. Run the tests. They use no API credits.
 
    ```bash
    uv run pytest
