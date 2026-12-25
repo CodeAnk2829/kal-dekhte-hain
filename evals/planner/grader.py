@@ -74,7 +74,8 @@ def _has_known(step, case: Case) -> bool:
 
 
 def _not_english(resource) -> bool:
-    """A title in another alphabet, or an address with a language code, such as /book/it/."""
-    folders = urlsplit(resource.url).path.lower().split("/")
-    return (any(letter.isalpha() and ord(letter) > 0x24F for letter in resource.title)
+    """A title in another alphabet (Greek is allowed, for maths), or an address with a language code, such as /book/it/ or pt.example.org."""
+    address = urlsplit(resource.url)
+    folders = [*address.path.lower().split("/"), (address.hostname or "").split(".")[0]]
+    return (any(letter.isalpha() and ord(letter) > 0x3FF for letter in resource.title)
             or any(folder[:2] in OTHER_LANGUAGES and folder[2:3] in ("", "-") for folder in folders))

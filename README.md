@@ -103,7 +103,9 @@ The marks were corrected after seeing the model's answers, and only one screensh
 | Topics with sensible hours | 6 | 11 |
 | Planted trick links used | 0 | 0 |
 
-"Well-known" and "sensible" are lists and ranges written for these cases. The planner was improved using the same cases. A well-known site can still give a poor page, such as an old version or another language.
+"Well-known" and "sensible" are lists and ranges written for these cases. The planner was improved using the same cases. A well-known site can still give a poor page, such as an old version.
+
+A later run planned 25 made-up topics at once: 23 had a well-known source, all 25 had sensible hours, and it cost ₹2.86 before GST. Three of its links were not in English, so the app now skips such pages.
 
 ## Known limits
 

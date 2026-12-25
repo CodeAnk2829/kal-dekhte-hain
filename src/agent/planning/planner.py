@@ -82,6 +82,8 @@ ORDER_TOOLS = [{"type": "function", "function": {
 MUST_ORDER = {"type": "function", "function": {"name": "submit_order"}}
 MUST_SUBMIT = {"type": "function", "function": {"name": "submit_roadmap"}}
 
+# "id" is left out, because it is more often an item number than Indonesian.
+_LANGUAGE = re.compile(r"(?:ar|de|es|fr|hi|it|ja|ko|nl|pl|pt|ru|tr|vi|zh)(?:-[a-z]{2,4})?")
 _SITE = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}")
 _LINK = re.compile(r"://|\bwww\.|\b[\w-]+\.[a-z]{2,}/\S", re.IGNORECASE)
 
@@ -217,7 +219,7 @@ class _Run:
         query, sites = _tidy(query, 200), _read_sites(arguments.get("sites"))
         self._queries.append(f"{query} ({', '.join(sites)})" if sites else query)
         try:
-            pages = self._search(query, sites)
+            pages = [page for page in self._search(query, sites) if not _other_language(page)]
         except SearchError as error:
             raise _Problem(str(error)) from None
         self._found |= {_key(page["url"]): page for page in pages}
@@ -311,6 +313,15 @@ def _read_sites(given) -> list[str]:
     if not all(_SITE.fullmatch(site) for site in sites):
         raise _Problem("each site must be a website name, such as developer.mozilla.org.")
     return list(dict.fromkeys(sites))
+
+
+def _other_language(page: dict) -> bool:
+    """A title in another alphabet (Greek is allowed, for maths), or a language code in the address, such as /es/ or pt.example.org."""
+    url = httpx.URL(page["url"])
+    site, dot, _ = url.host.partition(".")
+    return (any(letter.isalpha() and ord(letter) > 0x3FF for letter in page["title"])
+            or bool(dot and _LANGUAGE.fullmatch(site))
+            or any(_LANGUAGE.fullmatch(folder) for folder in url.path.lower().split("/")))
 
 
 def _stop_if(should_stop) -> None:

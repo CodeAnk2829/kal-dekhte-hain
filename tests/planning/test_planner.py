@@ -66,6 +66,24 @@ def test_a_title_that_only_names_the_website_shows_whose_page_it_is():
     assert result.steps[0].resources[0].title == "asha.medium.com"
 
 
+@pytest.mark.parametrize("changes", [
+    {"url": "https://git-scm.com/book/it/v2/x"}, {"url": "https://docs.example/pt-BR/x"},
+    {"url": "https://pt.khanacademy.org/x"}, {"title": "Python 教學"}])
+def test_pages_in_other_languages_are_not_offered(changes):
+    client = Scripted([look()], [GOOD])
+    run(client, search=lambda query, sites: [{**PAGE, "url": "https://other.example/x", **changes}, PAGE])
+    assert [page["url"] for page in json.loads(last_result(client))["results"]] == [FOUND]
+
+
+@pytest.mark.parametrize("url", [
+    "https://site.example/it-support/x", "https://site.example/id/5", "https://uk.indeed.com/x",
+    "https://site.example/en-us/x", "https://de"])
+def test_english_pages_are_kept(url):
+    client = Scripted([look()], [GOOD])
+    run(client, search=lambda query, sites: [{**PAGE, "url": url, "title": "O and Θ 🧠 – é"}, PAGE])
+    assert len(json.loads(last_result(client))["results"]) == 2
+
+
 def test_order_comes_from_the_planner():
     assert [s.topic_id for s in run(Scripted([look()], [submit(entry("t2"), entry("t1"))])).steps] == ["t2", "t1"]
 

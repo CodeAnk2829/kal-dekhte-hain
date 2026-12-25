@@ -156,7 +156,7 @@ Press **Start another** for a new roadmap. To close the app, press Control-C in 
 
 - **Stop** is at the top right while a run is going. It ends access to your folder, and nothing more is sent. A request already on its way may still be charged.
 - **Undo** on the last page removes everything that run added. If you closed the app, open it again and press **Undo last roadmap** on the first page. Items you moved out of Study Roadmap are left alone.
-- **Spending** is shown at the top right. A run stops at ₹25 and all runs together at ₹900, before GST. A run with a small folder has cost about ₹1.
+- **Spending** is shown at the top right. A run stops at ₹25 and all runs together at ₹900, before GST. The ten demo posts cost about ₹1. Planning 25 topics cost about ₹3, plus the reading.
 
 ## If something goes wrong
 

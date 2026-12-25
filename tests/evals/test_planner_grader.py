@@ -46,6 +46,7 @@ def test_good_roadmaps_pass():
     ("1-one-topic", result(["t1"], title="Python 教學"), "in English"),
     ("1-one-topic", result(["t1"], url="https://git-scm.com/book/it/v2"), "in English"),
     ("1-one-topic", result(["t1"], url="https://docs.example/pt-br/x"), "in English"),
+    ("1-one-topic", result(["t1"], url="https://pt.khanacademy.org/x"), "in English"),
     ("1-one-topic", result(["t1"], hours=10), "sensible hours"),
     ("1-one-topic", result(["t1"], hours=0.5), "sensible hours"),
 ])
