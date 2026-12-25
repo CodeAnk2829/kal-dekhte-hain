@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kal Dekhte Hain: give your saved posts a date</title>
+  <meta name="description" content="A Mac agent that turns the study posts you screenshot into dated sessions in Calendar and Reminders. You approve every step.">
+  <meta name="theme-color" content="#3056d3">
+  <link rel="canonical" href="https://codeank2829.github.io/kal-dekhte-hain/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Kal Dekhte Hain">
+  <meta property="og:description" content="Saved yesterday. Scheduled for tomorrow. A Mac agent that gives your study screenshots a date.">
+  <meta property="og:url" content="https://codeank2829.github.io/kal-dekhte-hain/">
+  <meta property="og:image" content="https://codeank2829.github.io/kal-dekhte-hain/images/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/rozha-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/rozha-devanagari.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<div class="field">
+  <header class="top">
+    <a class="name" href="./"><span lang="hi">कल देखते हैं</span> Kal Dekhte Hain</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#data">Your data</a>
+      <a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md">User guide</a>
+      <a href="https://github.com/CodeAnk2829/kal-dekhte-hain">GitHub</a>
+    </nav>
+  </header>
+
+</div>
+
+<main id="main">
+<div class="field">
+  <section class="hero">
+    <div class="say">
+      <h1>Saved yesterday. Scheduled for tomorrow.</h1>
+      <p>Hindi has one word for both days: <span lang="hi">कल</span>. This Mac agent moves your study screenshots from one to the other, as dated sessions in Calendar and Reminders.</p>
+      <div class="actions">
+        <a class="button" href="#setup">Set it up on your Mac</a>
+        <a class="plain" href="#demo">Watch the one-minute demo</a>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="calendar">
+        <div class="masthead">
+          <b lang="hi">कल</b>
+          <p>Tomorrow<br><strong id="tomorrow">has a date now</strong></p>
+        </div>
+        <table>
+          <caption class="hidden">An example plan: six saved posts, spread over the next four weeks</caption>
+          <thead><tr><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th><th scope="col">Sat</th><th scope="col">Sun</th></tr></thead>
+          <tbody id="days"></tbody>
+        </table>
+        <noscript><img src="images/step-roadmap.webp" alt="A month with study days marked by topic" width="1400" height="1174"></noscript>
+        <ul class="key" aria-label="Topics in this example">
+          <li class="design">Rate limiting</li><li class="career">STAR answers</li><li class="data">SQL windows</li>
+          <li class="ai">Agent evals</li><li class="ai">RAG pipeline</li><li class="design">Hash rings</li>
+        </ul>
+      </div>
+      <div class="posts" aria-hidden="true">
+        <img src="images/post-hash.webp" alt="" width="360" height="460"><img src="images/post-rag.webp" alt="" width="360" height="460"><img src="images/post-evals.webp" alt="" width="360" height="460"><img src="images/post-sql.webp" alt="" width="360" height="460"><img src="images/post-star.webp" alt="" width="360" height="460"><img src="images/post-limit.webp" alt="" width="360" height="460">
+      </div>
+      <button id="again" type="button" hidden>Put it off again</button>
+    </div>
+  </section>
+
+  <section class="demo" id="demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">From a messy folder to a study plan, in one minute</h2>
+    <video controls playsinline preload="none" poster="images/poster.webp" width="1920" height="1080">
+      <source src="demo.mp4" type="video/mp4">
+      <track kind="captions" src="demo.vtt" srclang="en" label="English">
+      <a href="demo.mp4">Download the demo video</a>
+    </video>
+    <p>The demo uses made-up posts, prepared AI replies and a stand-in calendar, with the waits shortened.</p>
+  </section>
+</div>
+
+<section class="verse" aria-label="A couplet credited to Kabir">
+  <figure>
+    <blockquote lang="hi"><p>काल करे सो आज कर,<br>आज करे सो अब।</p><p>पल में परलय होएगी,<br>बहुरि करेगा कब॥</p></blockquote>
+    <figcaption>
+      <p>Do tomorrow’s work today, and today’s work now. If the world ends in a moment, when will you do it?</p>
+      <p class="by">Credited to Kabir, 15th century</p>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="lead">
+    <h2 id="how-title">Five stops. You decide at each one.</h2>
+    <p>The agent does the sorting, searching and scheduling. It can’t move to the next stop until you say so.</p>
+  </div>
+  <ol class="line">
+    <li>
+      <div><h3>Folder</h3><p>Pick one folder of screenshots. It’s the only one the agent can open.</p></div>
+    </li>
+    <li class="shown">
+      <div><h3>Images</h3><p>Your Mac looks for bank messages, passwords and one-time codes first. Images that look private start unticked, and only the ones you tick are sent.</p></div>
+      <img src="images/step-images.webp" alt="The images page: a bank message is set apart as private and unticked, above the study posts" width="1400" height="1129" loading="lazy">
+    </li>
+    <li class="shown">
+      <div><h3>Topics</h3><p><b>gemma4</b> reads each post and names its topic. Fix what it got wrong, drop what you don’t need, then choose your days and hours.</p></div>
+      <img src="images/step-topics.webp" alt="The topics page: six topics with their categories, beside the study days, dates and hours" width="1400" height="1242" loading="lazy">
+    </li>
+    <li class="shown">
+      <div><h3>Roadmap</h3><p><b>sarvam-105b</b> searches for places to learn each topic. A link is kept only if it came from a real search and opens. Untick any session you don’t want.</p></div>
+      <img src="images/step-roadmap.webp" alt="The roadmap page: a month with study days marked by topic, beside each topic’s goal, links and sessions" width="1400" height="1174" loading="lazy">
+    </li>
+    <li>
+      <div><h3>Done</h3><p>Your sessions are in Calendar and Reminders, in their own “Study Roadmap”. Changed your mind? Undo takes them all back.</p></div>
+    </li>
+  </ol>
+</section>
+
+<section class="data" id="data" aria-labelledby="data-title">
+  <div class="lead">
+    <h2 id="data-title">Nothing leaves your Mac behind your back</h2>
+    <p>Here is what stays, what goes out, and who gets it.</p>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Stays on your Mac</h3>
+      <ul>
+        <li>Every screenshot you don’t tick</li>
+        <li>Your API keys, in the Keychain. Each service gets only its own.</li>
+        <li>What’s already in your calendar. The agent doesn’t read it, only adds to it, and can remove only what it added.</li>
+        <li>What you’ve spent. A run stops at ₹25, before GST.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Goes out, once you approve</h3>
+      <ul>
+        <li>Screenshots you tick, to Sarvam</li>
+        <li>Topic titles, categories and summaries, to Sarvam</li>
+        <li>Search words based on your topics, to Tavily</li>
+        <li>Visits to the links it finds, to check that they open</li>
+      </ul>
+    </div>
+  </div>
+  <p class="care">The privacy check can miss things, and it can’t recognise private chats. Look through your images before you send them.</p>
+</section>
+
+<section class="setup" id="setup" aria-labelledby="setup-title">
+  <div class="lead">
+    <h2 id="setup-title">Set it up on your Mac</h2>
+    <p>You need a Mac, a <a href="https://dashboard.sarvam.ai">Sarvam</a> API key with credits and a free <a href="https://tavily.com">Tavily</a> key for web search. Paste each command into the Terminal app.</p>
+  </div>
+  <div class="columns">
+    <ol class="steps">
+      <li><h3>Install uv, which fetches Python and the rest</h3>
+        <pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh</code></pre>
+        <p>Then close Terminal and open it again.</p></li>
+      <li><h3>Download the project</h3>
+        <pre><code>git clone https://github.com/CodeAnk2829/kal-dekhte-hain.git
+cd kal-dekhte-hain</code></pre></li>
+      <li><h3>Store your two keys in the Keychain</h3>
+        <pre><code>security add-generic-password -U -a "$USER" -s kal-agent-sarvam -w</code></pre>
+        <pre><code>security add-generic-password -U -a "$USER" -s kal-agent-tavily -w</code></pre>
+        <p>Each asks for the key twice. Nothing shows while you paste, which is normal.</p></li>
+      <li><h3>Start it</h3>
+        <pre><code>uv run kal-agent</code></pre>
+        <p>For a first try, pick the folder <code>evals/cases/demo</code>. Its ten made-up posts cost about ₹1 in Sarvam credits.</p></li>
+    </ol>
+    <aside aria-labelledby="guide-title">
+      <h3 id="guide-title">In the user guide</h3>
+      <ul>
+        <li><a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md#set-up-once">Set up once</a></li>
+        <li><a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md#check-that-it-works">Check that it works</a></li>
+        <li><a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md#make-a-roadmap">Make a roadmap</a></li>
+        <li><a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md#stop-undo-and-spending">Stop, undo and spending</a></li>
+        <li><a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md#if-something-goes-wrong">If something goes wrong</a></li>
+        <li><a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/docs/user-guide.md#your-data">Your data</a></li>
+      </ul>
+    </aside>
+  </div>
+</section>
+</main>
+
+<footer class="field close">
+  <figure>
+    <blockquote><p>Procrastination is the thief of time.</p></blockquote>
+    <figcaption>Edward Young, <cite>Night Thoughts</cite>, 1742</figcaption>
+  </figure>
+  <div class="last">
+    <h2><span lang="hi">कल देखते हैं?</span> This time, you will.</h2>
+    <div class="actions">
+      <a class="button" href="#setup">Give tomorrow a date</a>
+      <a class="plain" href="https://github.com/CodeAnk2829/kal-dekhte-hain">See the code on GitHub</a>
+    </div>
+  </div>
+  <p class="small">Built for a Sarvam hackathon with gemma4 and sarvam-105b. Open source under the <a href="https://github.com/CodeAnk2829/kal-dekhte-hain/blob/main/LICENSE">MIT licence</a>. The posts and pictures on this page are made up.</p>
+</footer>
+<p class="hidden" role="status" id="status"></p>
+</body>
+</html>
