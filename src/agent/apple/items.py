@@ -21,6 +21,25 @@ def make_items(topics: list[Topic], steps: list[Step], schedule: Schedule) -> li
     return items
 
 
+def topic_of(item: Item) -> str:
+    return item.title.split(": ", 1)[1]
+
+
+def within_limit(items: list[Item], limit: int) -> tuple[set[str], list[str]]:
+    """Keys to tick at first, a whole topic at a time in study order, and the titles of topics left out."""
+    topics: dict[str, set[str]] = {}
+    for item in sorted(items, key=lambda item: item.start):
+        topics.setdefault(topic_of(item), set()).add(item.key)
+    ticked: set[str] = set()
+    left: list[str] = []
+    for title, keys in topics.items():
+        if left or len(ticked) + len(keys) > limit:
+            left.append(title)
+        else:
+            ticked |= keys
+    return ticked, left
+
+
 def _notes(step: Step) -> str:
     links = [f"{resource.title}\n{resource.url}\n{resource.why}" for resource in step.resources]
     return "\n\n".join([f"Goal: {step.outcome}", *links])

@@ -302,12 +302,44 @@ def test_topic_that_does_not_fit_is_listed(app_run):
     assert "does not fit before Sun 31 Jan" in page and app_run.boxes("item") == {}
 
 
-def test_only_60_items_start_ticked(app_run):
-    app_run.client.hours = 40
-    app_run.go_to_roadmap(deadline="2028-01-01", session_minutes="30", hours_per_week="1.5")
-    boxes = app_run.boxes("item")
-    assert len(boxes) == 81 and sum(boxes.values()) == 60
-    assert "60" in app_run.add_items() and app_run.store.items == {}
+def big_plan(tmp_path, topics):
+    """Topics of 80 half-hour sessions and one reminder each."""
+    names = ["Topic A", "Topic B", "Topic C"][:topics]
+    run = AppRun(tmp_path, {f"{n}.png": {"genre": "Data", "topic": name, "summary": name}
+                            for n, name in enumerate(names)})
+    run.client.hours = 40
+    run.go_to_topics([f"{n}.png" for n in range(topics)])
+    form = run.topic_form(deadline="2027-12-31", days=list("0123456"), session_minutes="30", hours_per_week="14")
+    titles = {f"title-t{n + 1}": name for n, name in enumerate(names)}
+    run.send("/topics", **form | {"keep": [f"t{n + 1}" for n in range(topics)]} | titles)
+    return run
+
+
+def test_plan_over_the_limit_leaves_out_whole_topics(tmp_path):
+    run = big_plan(tmp_path, 3)
+    assert len(run.boxes("item")) == 243
+    ticked = {key for key, on in run.boxes("item").items() if on}
+    chosen = [item for item in run.app.current_run().items if item.key in ticked]
+    assert [item.kind for item in chosen].count("reminder") == 1 and len(chosen) == 81
+    kept = chosen[0].title.removeprefix("Study: ")
+    others = {"Topic A", "Topic B", "Topic C"} - {kept}
+    notice = re.search(r'<div class="notice.*?</div>', run.page, re.S)[0]
+    assert "150" in notice and all(name in notice for name in others) and kept not in notice
+    done = run.add_items(list(ticked))
+    assert "80 study sessions" in done and "1 topic to finish" in done
+    left = re.search(r"<dt>Not added</dt><dd>(.*?)</dd>", done, re.S)[1]
+    assert all(name in left for name in others) and kept not in left
+
+
+def test_plan_within_the_limit_is_all_ticked(tmp_path):
+    run = big_plan(tmp_path, 1)
+    assert len(run.boxes("item")) == 81 and all(run.boxes("item").values())
+    assert '<div class="notice' not in run.page and "Not added" not in run.add_items()
+
+
+def test_too_many_ticked_adds_nothing(tmp_path):
+    run = big_plan(tmp_path, 3)
+    assert "At most 150" in run.add_items() and run.store.items == {}
 
 
 def test_no_calendar_access_keeps_the_roadmap_on_screen(app_run):

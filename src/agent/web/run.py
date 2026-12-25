@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from ..apple.items import make_items
+from ..apple.items import make_items, within_limit
 from ..apple.journal import MAX_ITEMS, added_count, undo, write_items
 from ..apple.store import StoreError
 from ..keys import MissingKey
@@ -82,6 +82,7 @@ class Run:
         self.roadmap: PlanResult | None = None
         self.schedule: Schedule | None = None
         self.items: list[Item] = []
+        self.over_limit: list[str] = []  # topics that start unticked
         self.client = services.make_client()
         self._services = services
         self._gate: FolderGate | None = None
@@ -329,7 +330,7 @@ class Run:
         if roadmap.missing:
             left = [topic.title for topic in topics if topic.id in roadmap.missing]
             self.notice = f"Not planned, so not in this roadmap: {', '.join(left)}. {roadmap.problem}"
-        self.ticked = {item.key for item in self.items[:MAX_ITEMS]}
+        self.ticked, self.over_limit = within_limit(self.items, MAX_ITEMS)
         self._go("planning", "roadmap")
 
     def _work(self, job: Callable[[], None], back_to: str) -> None:

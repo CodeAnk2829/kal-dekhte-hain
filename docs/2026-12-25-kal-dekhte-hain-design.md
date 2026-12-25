@@ -65,7 +65,7 @@ Enforced by code. A prompt instruction never counts as a guardrail.
 | Data kept by Sarvam | The README tells the user how to set retention to "No retention". The app does not check or ask. |
 | Invented or dead links | A link must come from this run's search results and must open. |
 | Harmful address | The link checker allows public http(s) only, and re-checks after each redirect. |
-| Unwanted or duplicate items | Exact items approved first. At most 60 per run. IDs are recorded, so undo removes only those. |
+| Unwanted or duplicate items | Exact items approved first. At most 150 per run, ticked a whole topic at a time. IDs are recorded, so undo removes only those. |
 | Runaway cost | 50 images, 12 planner turns and 10 searches for every 5 topics, ₹25 per run, ₹900 in total, warning at ₹500. Money is set aside before each call, so calls running together can't pass a limit. |
 | Secrets in logs | Logs hold counts, tool names and costs, never image text or keys. |
 

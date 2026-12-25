@@ -6,7 +6,7 @@ This Mac agent makes that tomorrow happen. It reads the screenshots you choose, 
 
 Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` plans the roadmap, both through the Sarvam API.
 
-![A calendar for January 2027 with study days marked by topic, beside the topics with their goals, links and sessions](docs/images/roadmap.png)
+https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 
 ## How it works
 
@@ -17,6 +17,8 @@ Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` p
 | Topics | Sorts each screenshot into a category and names its topic | What to fix or leave out, and when you can study |
 | Roadmap | Searches the web, checks that links open, sets the dates | Which sessions and reminders to add |
 | Done | Adds them to a separate "Study Roadmap" calendar and list | Whether to undo it all |
+
+![A calendar for January 2027 with study days marked by topic, beside the topics with their goals, links and sessions](docs/images/roadmap.png)
 
 <table>
 <tr>

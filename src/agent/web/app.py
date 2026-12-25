@@ -16,6 +16,7 @@ from pathlib import Path
 from flask import Flask, Response, abort, redirect, render_template, request, stream_with_context
 from werkzeug.datastructures import MultiDict
 
+from ..apple.items import topic_of
 from ..apple.journal import MAX_ITEMS
 from ..apple.store import AppleStore
 from ..keys import MissingKey, get_key
@@ -187,7 +188,9 @@ def _details(run: Run, stage: str, services: Services) -> dict:
                 "max_items": MAX_ITEMS, "deadline": date.fromisoformat(run.form["deadline"])}
     if stage == "done":
         added = [item for item in run.items if item.key in run.ticked]
-        return {"first": min((item for item in added if item.kind == "event"), key=lambda i: i.start, default=None),
+        chosen = {topic_of(item) for item in added}
+        return {"not_added": [title for title in dict.fromkeys(map(topic_of, run.items)) if title not in chosen],
+                "first": min((item for item in added if item.kind == "event"), key=lambda i: i.start, default=None),
                 "events": sum(item.kind == "event" for item in added),
                 "reminders": sum(item.kind == "reminder" for item in added)}
     return {}

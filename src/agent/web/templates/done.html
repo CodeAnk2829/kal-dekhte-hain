@@ -9,6 +9,7 @@
   {% if first %}<div><dt>First session</dt><dd><b>{{ first.title|replace("Study: ", "", 1) }}</b>{{ first.start|day }}, {{ first.start|clock }} to {{ first.end|clock }}</dd></div>{% endif %}
   <div><dt>Calendar</dt><dd>{{ events }} study session{{ "" if events == 1 else "s" }}</dd></div>
   <div><dt>Reminders</dt><dd>{{ reminders }} topic{{ "" if reminders == 1 else "s" }} to finish</dd></div>
+  {% if not_added %}<div><dt>Not added</dt><dd>{{ not_added|join(", ") }}</dd></div>{% endif %}
 </dl>
 <div class="pair">
   <form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start another</button></form>
