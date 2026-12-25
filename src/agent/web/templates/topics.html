@@ -1,28 +1,46 @@
 {% extends "base.html" %}{% import "macros.html" as m %}
 {% block title %}Check topics{% endblock %}
 {% block main %}
-{% if not run.topics %}
-<h1>No study material found</h1>
-<p>Nothing in the images you sent looked like something to study. Try other screenshots.</p>
+<h1>{% if run.topics %}Is this what you want to study?{% else %}No study material found{% endif %}</h1>
+{% if not run.results %}
+<p>None of the images could be read. Try again, or pick other screenshots.</p>
 {{ m.skipped(run) }}
-<form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start again</button></form>
 {% else %}
-<h1>Is this what you want to study?</h1>
-<p>Fix any title or genre, and untick what you don't want. Only the titles, genres and summaries below go to the planner.</p>
 <form method="post" action="/topics">{{ m.token(run) }}
+  <section>
+    <h2>How your screenshots were sorted</h2>
+    <p>If one is in the wrong place, change its category, then move it. Screenshots in Not study are left out of your roadmap.</p>
+    <div class="shelves">
+    {% for genre, found in sorted %}
+    <div>
+      <h3>{{ genre }} ({{ found|length }})</h3>
+      <ul class="tiles">
+        {% for r in found %}
+        {% set typed = form.get('category-' ~ r.image_id) %}
+        {% set chosen = typed if typed in genres else r.genre %}
+        <li>
+          <a href="/image/{{ r.image_id }}" target="_blank" rel="noopener"><img src="/image/{{ r.image_id }}" alt="Open {{ run.pictures[r.image_id].name }} full size" loading="lazy"></a>
+          <p>{{ r.topic or r.summary or "No topic found" }}</p>
+          <label>Category <select name="category-{{ r.image_id }}">{% for g in genres %}<option{% if g == chosen %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+    </div>
+    <button name="move" value="yes">Move screenshots</button>
+  </section>
+  {% if run.topics %}
+  <h2>Your topics</h2>
+  <p>Fix any title, and untick what you don't want. Only the titles, categories and summaries below go to the planner.</p>
   <ul class="topics">
     {% for t in run.topics %}
     <li>
       <input type="checkbox" name="keep" value="{{ t.id }}" aria-label="Keep {{ t.title }}"{% if t.id in form.getlist("keep") %} checked{% endif %}>
       <div class="edit">
         <label>Title <input name="title-{{ t.id }}" value="{{ form.get('title-' ~ t.id, t.title) }}" maxlength="{{ longest_title }}"></label>
-        <label>Genre <select name="genre-{{ t.id }}">
-          {% for g in genres %}<option{% if g == form.get('genre-' ~ t.id, t.genre) %} selected{% endif %}>{{ g }}</option>{% endfor %}
-        </select></label>
+        <p>{{ t.genre }}, from {{ t.image_ids|length }} screenshot{{ "" if t.image_ids|length == 1 else "s" }}</p>
         <p>{{ t.summary }}</p>
-      </div>
-      <div class="from">
-        {% for id in t.image_ids if id in run.pictures %}<a href="/image/{{ id }}" target="_blank" rel="noopener"><img src="/image/{{ id }}" alt="Open {{ run.pictures[id].name }} full size"></a>{% endfor %}
       </div>
     </li>
     {% endfor %}
@@ -45,6 +63,12 @@
     <button class="main">Plan my roadmap</button>
     <p class="small">This searches the web and uses Sarvam credits. A run can never pass ₹25.</p>
   </div>
+  {% else %}
+  {{ m.skipped(run) }}
+  {% endif %}
 </form>
+{% endif %}
+{% if not run.topics %}
+<form method="post" action="/restart">{{ m.token(run) }}<button>Start again with other screenshots</button></form>
 {% endif %}
 {% endblock %}

@@ -138,3 +138,7 @@ def test_not_study_is_left_out_and_genres_stay_apart():
 
 def test_nothing_to_group():
     assert group_topics([]) == []
+
+
+def test_items_without_a_topic_are_not_joined():
+    assert len(group_topics([result("a", ""), result("b", "")])) == 2

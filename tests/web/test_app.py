@@ -128,6 +128,79 @@ def test_folder_access_ends_after_reading(app_run):
     assert app_run.app.current_run().has_folder_access is False
 
 
+# Categories
+
+ALL = ["study.png", "sql.png", "joke.png"]
+
+
+def test_every_screenshot_is_shown_under_its_category(app_run):
+    page = app_run.go_to_topics(ALL)
+    assert app_run.sorted_as() == {"study.png": "System Design", "sql.png": "Data", "joke.png": "Not study"}
+    assert "Not study (1)" in page and "Data (1)" in page
+
+
+def test_moving_a_dropped_screenshot_makes_it_a_topic(app_run):
+    app_run.go_to_topics(ALL)
+    page = app_run.move({"joke.png": "Career"})
+    assert app_run.sorted_as()["joke.png"] == "Career"
+    assert "Moved 1 screenshot" in page and len(app_run.boxes("keep")) == 3
+    assert app_run.client.planner_requests == []
+
+
+def test_dropped_screenshot_without_a_topic_needs_a_title(app_run):
+    app_run.go_to_topics(["joke.png"])
+    app_run.move({"joke.png": "Career"}, keep=[])
+    assert "needs a title" in app_run.send("/topics", **app_run.topic_form(**{"title-t1": ""}))
+    app_run.send("/topics", **app_run.topic_form(**{"title-t1": "Interviews"}))
+    asked = json.loads(app_run.client.planner_requests[0][1]["content"])["topics"]
+    assert [(t["title"], t["genre"]) for t in asked] == [("Interviews", "Career")]
+
+
+def test_moving_to_not_study_removes_the_topic(app_run):
+    app_run.go_to_topics(["study.png", "sql.png"])
+    app_run.move({"sql.png": "Not study"}, keep=["t1", "t2"])
+    assert len(app_run.boxes("keep")) == 1 and app_run.sorted_as()["sql.png"] == "Not study"
+
+
+def test_all_dropped_can_still_be_fixed(app_run):
+    page = app_run.go_to_topics(["joke.png"])
+    assert "No study material found" in page and app_run.sorted_as() == {"joke.png": "Not study"}
+    assert "Plan my roadmap" not in page
+    assert "Plan my roadmap" in app_run.move({"joke.png": "AI/ML"}, keep=[])
+
+
+def test_moving_keeps_everything_else_typed_on_the_page(app_run):
+    app_run.go_to_topics(ALL)
+    first = app_run.app.current_run().topics[0]
+    other = "t2"
+    page = app_run.move({"joke.png": "Career"}, keep=[other], hours_per_week="5.5",
+                        **{"title-t1": "My own title", "title-t2": "Second title"})
+    assert "My own title" in page and "Second title" in page and 'value="5.5"' in page
+    ticked = {t.title: app_run.boxes("keep")[t.id] for t in app_run.app.current_run().topics}
+    assert ticked["My own title"] is False and ticked["Second title"] is True and first.title not in page
+
+
+def test_same_title_moved_to_the_same_category_becomes_one_topic(tmp_path):
+    app_run = AppRun(tmp_path, {"a.png": STUDY, "b.png": {**STUDY, "genre": "Data"}})
+    app_run.go_to_topics(["a.png", "b.png"])
+    assert len(app_run.boxes("keep")) == 2
+    app_run.move({"a.png": "Data", "b.png": "Data"}, keep=["t1", "t2"], **{"title-t2": "Consistent hashing"})
+    assert len(app_run.boxes("keep")) == 1
+
+
+def test_planning_with_unsaved_moves_shows_them_first(app_run):
+    """Otherwise a changed category would be ignored without a word."""
+    app_run.go_to_topics(ALL)
+    page = app_run.move({"joke.png": "Career"}, button=None, keep=["t1", "t2"], **{"title-t2": "SQL"})
+    assert app_run.client.planner_requests == [] and "then plan" in page and len(app_run.boxes("keep")) == 3
+
+
+def test_unknown_category_is_refused(app_run):
+    app_run.go_to_topics(ALL)
+    assert "category" in app_run.move({"joke.png": "Cooking"})
+    assert app_run.sorted_as()["joke.png"] == "Not study"
+
+
 # Topics
 
 def test_planner_gets_the_corrected_topics_only(app_run):
@@ -140,7 +213,7 @@ def test_planner_gets_the_corrected_topics_only(app_run):
 
 
 @pytest.mark.parametrize("changes,words", [
-    ({"keep": []}, "at least one topic"), ({"title-t1": " "}, "needs a title"), ({"genre-t1": "Cooking"}, "genre"),
+    ({"keep": []}, "at least one topic"), ({"title-t1": " "}, "needs a title"),
     ({"days": []}, "study day"), ({"deadline": "2027-01-01"}, "deadline"), ({"deadline": "soon"}, "date"),
     ({"hours_per_week": "lots"}, "number"), ({"start_time": ""}, "time"), ({"days": ["9"]}, "study day"),
     ({"start": "2026-01-01", "deadline": "2026-02-01"}, "passed")])
@@ -154,7 +227,7 @@ def test_mistakes_in_the_form_are_explained_and_kept(app_run, changes, words):
 
 def test_two_topics_need_different_titles(app_run):
     app_run.go_to_topics(["study.png", "sql.png"])
-    form = app_run.topic_form(keep=["t1", "t2"], **{"title-t2": "consistent hashing", "genre-t2": "Data"})
+    form = app_run.topic_form(keep=["t1", "t2"], **{"title-t2": "consistent hashing"})
     assert "different title" in app_run.send("/topics", **form) and app_run.client.planner_requests == []
 
 

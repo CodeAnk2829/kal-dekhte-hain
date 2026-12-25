@@ -100,7 +100,7 @@ def group_topics(results: list[ReadResult]) -> list[Topic]:
     groups: dict[tuple[str, str], list[ReadResult]] = {}
     for result in results:
         if result.is_study:
-            groups.setdefault((result.genre, _tidy(result.topic).casefold()), []).append(result)
+            groups.setdefault((result.genre, _tidy(result.topic).casefold() or result.image_id), []).append(result)
     return [Topic(id=f"t{n}", title=group[0].topic, genre=group[0].genre,
                   summary=" ".join(dict.fromkeys(r.summary for r in group if r.summary)),
                   image_ids=[r.image_id for r in group])

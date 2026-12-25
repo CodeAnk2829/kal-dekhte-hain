@@ -1,5 +1,6 @@
 """The whole app with made-up services: no network, no credits, no real calendar."""
 import hashlib
+import html
 import json
 import re
 import time
@@ -108,9 +109,9 @@ class AppRun:
     def page(self):
         """The current page, once any work has finished."""
         for _ in range(400):
-            html = self.browser.get("/").text
-            if 'http-equiv="refresh"' not in html:
-                return html
+            shown = self.browser.get("/").text
+            if 'http-equiv="refresh"' not in shown:
+                return shown
             time.sleep(0.01)
         raise AssertionError("still working")
 
@@ -141,10 +142,22 @@ class AppRun:
         return self.send("/images", image=[self.image_id(name) for name in names], **form)
 
     def topic_form(self, **changes):
-        form = {"keep": ["t1"], "title-t1": "Consistent hashing", "genre-t1": "System Design",
+        form = {"keep": ["t1"], "title-t1": "Consistent hashing",
                 "start": "2027-01-04", "deadline": "2027-01-31", "days": ["0", "2", "4"], "start_time": "19:00",
                 "session_minutes": "60", "hours_per_week": "3"}
         return form | changes
+
+    def sorted_as(self):
+        """file name -> the category chosen for it on the topics page."""
+        found = {}
+        for image_id, options in re.findall(r'<select name="category-([^"]+)">(.*?)</select>', self.page, re.S):
+            name = next(p.name for p in self.app.current_run().pictures.values() if p.id == image_id)
+            found[name] = html.unescape(re.search(r"<option selected>([^<]+)", options)[1])
+        return found
+
+    def move(self, categories, button="move", **changes):
+        chosen = {f"category-{self.image_id(name)}": category for name, category in categories.items()}
+        return self.send("/topics", **self.topic_form(**changes), **chosen, **({button: "yes"} if button else {}))
 
     def go_to_topics(self, names=("study.png",)):
         self.pick_folder()

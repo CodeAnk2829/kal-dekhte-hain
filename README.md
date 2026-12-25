@@ -55,7 +55,7 @@ Your browser opens. Nothing moves to the next step without you:
 
 1. **Folder:** pick a folder. Only images directly inside it are opened, up to the 50 newest.
 2. **Images:** untick anything private. Images that look private start unticked. The ticked ones are sent to Sarvam, using credits.
-3. **Topics:** fix titles and genres, and say when you can study.
+3. **Topics:** see every screenshot under its category, including the ones left out as Not study, and move any that are wrong. Fix titles, and say when you can study.
 4. **Roadmap:** check the dates and links, and untick anything you don't want.
 5. **Done:** see what was added to Reminders and Calendar, or undo it.
 

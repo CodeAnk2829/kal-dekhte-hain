@@ -17,7 +17,7 @@ from ..apple.items import make_items
 from ..apple.journal import MAX_ITEMS, added_count, undo, write_items
 from ..apple.store import StoreError
 from ..keys import MissingKey
-from ..models import Item, Prefs, ReadResult, Schedule, Topic
+from ..models import NOT_STUDY, Item, Prefs, ReadResult, Schedule, Topic
 from ..planning.planner import PlannerStopped, PlanResult, plan
 from ..planning.scheduler import build_schedule
 from ..planning.search import SearchBlocked
@@ -132,6 +132,19 @@ class Run:
             self.notice = "Confirm your Sarvam data settings before anything is sent."
         elif self._move("images", "reading"):
             self._work(self._read_images, back_to="images")
+
+    def sort_again(self, titles: dict[str, str], genres: dict[str, str]) -> None:
+        """Applies the user's topic titles and screenshot categories, then groups the topics again."""
+        title_of = {image_id: titles[topic.id] for topic in self.topics if titles.get(topic.id)
+                    for image_id in topic.image_ids}
+        results = []
+        for result in self.results:
+            genre = genres.get(result.image_id, result.genre)
+            results.append(replace(result, genre=genre, is_study=genre != NOT_STUDY,
+                                   topic=title_of.get(result.image_id, result.topic)))
+        with self._lock:
+            if self.stage == "topics":
+                self.results, self.topics = results, group_topics(results)
 
     def approve_topics(self, topics: list[Topic], prefs: Prefs) -> None:
         if self._move("topics", "planning"):
@@ -284,10 +297,6 @@ class Run:
         gate, self._gate = self._gate, None
         if gate:
             gate.revoke()
-
-
-def corrected(topic: Topic, title: str, genre: str) -> Topic:
-    return replace(topic, title=title, genre=genre)
 
 
 def last_added(runs: Path) -> tuple[Path | None, int]:

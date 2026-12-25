@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import sys
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from werkzeug.datastructures import MultiDict
 from ..apple.journal import MAX_ITEMS
 from ..apple.store import AppleStore
 from ..keys import MissingKey, get_key
-from ..models import GENRES, NOT_STUDY, Prefs, Topic
+from ..models import GENRES, Prefs, ReadResult, Topic
 from ..paths import CACHE, RUNS
 from ..planning.links import link_opens
 from ..planning.scheduler import check_prefs
@@ -26,9 +27,8 @@ from ..sarvam_api.client import SarvamClient
 from ..screenshots.privacy import check_image
 from ..screenshots.reader import MAX_TOPIC
 from .local import protect, serve
-from .run import WORKING, Run, Services, corrected, last_added, undo_last
+from .run import WORKING, Run, Services, last_added, undo_last
 
-STUDY_GENRES = [genre for genre in GENRES if genre != NOT_STUDY]
 STEPS = {"folder": "Folder", "images": "Images", "topics": "Topics", "roadmap": "Roadmap", "done": "Done"}
 STEP_OF = {"choosing": "folder", "checking": "folder", "reading": "images", "planning": "topics"}
 
@@ -83,6 +83,9 @@ def create_app(services: Services, token: str) -> Flask:
                 return
             run.form = request.form
             try:
+                if (moved := _read_moves(run.results, request.form)) or "move" in request.form:
+                    _move(run, moved, request.form)
+                    return
                 run.approve_topics(_read_topics(run.topics, request.form), _read_prefs(request.form, services.now()))
             except ValueError as error:
                 run.notice = str(error)
@@ -136,7 +139,9 @@ def _details(run: Run, stage: str, services: Services) -> dict:
         return {"plain": [p for p in run.pictures.values() if not p.reasons], "flagged": flagged,
                 "most": sum(p.cost for p in run.pictures.values())}
     if stage == "topics":
-        return {"form": run.form or _first_form(run.topics, services.now()), "genres": STUDY_GENRES,
+        return {"form": run.form or _first_form(run.topics, services.now()), "genres": GENRES,
+                "sorted": [(genre, found) for genre in GENRES
+                           if (found := [r for r in run.results if r.genre == genre])],
                 "weekdays": list(enumerate(calendar.day_abbr)), "longest_title": MAX_TOPIC}
     if stage == "roadmap":
         titles = {topic.id: topic for topic in run.topics}
@@ -181,9 +186,39 @@ def _first_form(topics: list[Topic], now: datetime) -> MultiDict:
                       "start_time": "19:00", "session_minutes": "60", "hours_per_week": "3"})
     form.setlist("days", ["0", "2", "4"])
     form.setlist("keep", [topic.id for topic in topics])
-    for topic in topics:
-        form[f"title-{topic.id}"], form[f"genre-{topic.id}"] = topic.title, topic.genre
     return form
+
+
+def _read_moves(results: list[ReadResult], form: MultiDict) -> dict[str, str]:
+    """The screenshots whose category was changed on the page."""
+    moved = {}
+    for result in results:
+        genre = form.get(f"category-{result.image_id}", result.genre)
+        if genre not in GENRES:
+            raise ValueError("Pick a category from the list for every screenshot.")
+        if genre != result.genre:
+            moved[result.image_id] = genre
+    return moved
+
+
+def _move(run: Run, moved: dict[str, str], form: MultiDict) -> None:
+    """Moves screenshots, keeping the titles, ticks and study times on the page."""
+    keep = set(form.getlist("keep"))
+    unticked = {image_id for topic in run.topics if topic.id not in keep for image_id in topic.image_ids}
+    run.sort_again({topic.id: _title(topic, form) for topic in run.topics}, moved)
+    # topics are numbered afresh, so the old numbers in the form no longer fit
+    run.form = MultiDict([(name, value) for name, value in form.items(multi=True)
+                          if name != "keep" and not name.startswith(("title-", "category-"))])
+    run.form.setlist("keep", [t.id for t in run.topics if not set(t.image_ids) <= unticked - moved.keys()])
+    if not moved:
+        run.notice = "No screenshots were moved. Change a category first."
+    else:
+        count = f"{len(moved)} screenshot{'' if len(moved) == 1 else 's'}"
+        run.notice = f"Moved {count}. Check your topics" + (", then plan." if "move" not in form else ".")
+
+
+def _title(topic: Topic, form: MultiDict) -> str:
+    return " ".join(form.get(f"title-{topic.id}", "").split())[:MAX_TOPIC]
 
 
 def _read_topics(topics: list[Topic], form: MultiDict) -> list[Topic]:
@@ -192,12 +227,10 @@ def _read_topics(topics: list[Topic], form: MultiDict) -> list[Topic]:
     for topic in topics:
         if topic.id not in keep:
             continue
-        title = " ".join(form.get(f"title-{topic.id}", "").split())[:MAX_TOPIC]
+        title = _title(topic, form)
         if not title:
             raise ValueError("Every topic you keep needs a title.")
-        if form.get(f"genre-{topic.id}") not in STUDY_GENRES:
-            raise ValueError("Pick a genre from the list for every topic.")
-        kept.append(corrected(topic, title, form[f"genre-{topic.id}"]))
+        kept.append(replace(topic, title=title))
     if not kept:
         raise ValueError("Keep at least one topic.")
     if len({topic.title.casefold() for topic in kept}) < len(kept):
