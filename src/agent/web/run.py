@@ -9,6 +9,7 @@ import logging
 import secrets
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -24,9 +25,11 @@ from ..planning.search import SearchBlocked
 from ..sarvam_api.budget import BudgetExceeded
 from ..sarvam_api.client import BadOutput, SarvamError
 from ..screenshots.folder_gate import AccessDenied, FolderGate
-from ..screenshots.reader import READER_MODEL, build_messages, group_topics, prepare_image, read_image, request_options
+from ..screenshots.reader import (READER_MODEL, Shot, batches, build_messages, group_topics, make_preview,
+                                  prepare_image, read_together, request_options)
 
 WORKING = ("choosing", "checking", "reading", "planning")
+CALLS_AT_ONCE = 4  # for reading. Sarvam allows 50 calls a minute on its smallest plan.
 FAILURES_IN_A_ROW = 3  # then Sarvam is probably down, or the key is wrong
 
 log = logging.getLogger(__name__)
@@ -53,6 +56,7 @@ class Picture:
     reasons: list[str]  # why it looks private
     jpeg: bytes  # what would be sent
     cost: float  # at most
+    preview: bytes  # a small copy for lists
 
 
 class _Stopped(Exception):
@@ -65,6 +69,10 @@ class Run:
         self.stage = "folder"
         self.notice = ""  # one message for the next page
         self.progress = ("", 0, 0)  # what, done, total
+        self.queue: list[tuple[str, str]] = []  # id and name of each image being checked or read
+        self.busy: set[str] = set()  # ids of the images being checked or read now
+        self.searches: list[str] = []  # what the planner has looked for
+        self.searching: set[int] = set()  # places in that list still being looked for
         self.pictures: dict[str, Picture] = {}
         self.ticked: set[str] = set()
         self.skipped: list[tuple[str, str]] = []  # name, why
@@ -78,6 +86,8 @@ class Run:
         self._services = services
         self._gate: FolderGate | None = None
         self._lock = threading.Lock()
+        self._news = threading.Condition()
+        self._changes = 0
         self._worker: threading.Thread | None = None
 
     # What the pages ask about
@@ -170,7 +180,14 @@ class Run:
             if self.stage in ("folder", "done", "stopped"):
                 return
             self.stage = "stopped"
+        self._changed()
         self._close_folder()
+
+    def wait_for_change(self, seen: int, longest: float) -> int:
+        """Returns once something has changed since `seen`, or after `longest` seconds. Gives the new count."""
+        with self._news:
+            self._news.wait_for(lambda: self._changes != seen, longest)
+            return self._changes
 
     def wait(self) -> None:
         """Until background work has ended. For tests."""
@@ -182,7 +199,9 @@ class Run:
     def _check_images(self) -> None:
         try:
             found = self._gate.list_images()
+            self.queue = [(ref.id, ref.name) for ref in found]
             for n, ref in enumerate(found):
+                self.busy = {ref.id}
                 self._tell("Checking images on this Mac", n, len(found))
                 try:
                     data = self._gate.read_bytes(ref.name)
@@ -194,7 +213,8 @@ class Run:
                 except (AccessDenied, ValueError) as error:
                     self.skipped.append((ref.name, str(error)))
                     continue
-                self.pictures[ref.id] = Picture(ref.id, ref.name, text, reasons, jpeg, cost)
+                self.pictures[ref.id] = Picture(ref.id, ref.name, text, reasons, jpeg, cost,
+                                                make_preview(jpeg))
         except (AccessDenied, SarvamError) as error:
             self._tell("")
             self.notice = str(error)
@@ -213,39 +233,84 @@ class Run:
             self._go("checking", "folder")
 
     def _read_images(self) -> None:
+        """Sends a few images in each call, and several calls at the same time."""
         wanted = [p for p in self.pictures.values() if p.id in self.ticked]
-        in_a_row = 0
-        for n, picture in enumerate(wanted):
-            self._tell("Reading images with gemma4", n, len(wanted))
-            try:
-                data = self._gate.read_bytes(picture.name)  # refused if it changed since it was shown
-                self.results.append(read_image(self.client, data, picture.text, picture.id))
-                in_a_row = 0
-            except (AccessDenied, ValueError, BadOutput) as error:
-                self.skipped.append((picture.name, str(error)))
-            except (SarvamError, BudgetExceeded) as error:
-                self.skipped.append((picture.name, str(error)))
-                in_a_row += 1
-                if isinstance(error, BudgetExceeded) or in_a_row == FAILURES_IN_A_ROW:
-                    self.skipped += [(p.name, "not sent") for p in wanted[n + 1:]]
-                    self.notice = f"Reading ended early. {error}"
-                    break
+        self.queue, self.busy = [(p.id, p.name) for p in wanted], set()
+        gate, lock = self._gate, threading.Lock()
+        done = failures = 0
+        problem: Exception | None = None
+        ended_early = False
+        self._tell("Reading images with gemma4", 0, len(wanted))
+
+        def read(group: list[Picture]) -> None:
+            nonlocal done, failures, problem, ended_early
+            if self.stage == "stopped":
+                return
+            with lock:
+                if ended_early:
+                    self.skipped += [(p.name, "not sent") for p in group]
+                    return
+                self.busy |= {p.id for p in group}
+            self._changed()
+            shots, found = [], {}
+            for p in group:
+                try:
+                    shots.append(Shot(p.id, gate.read_bytes(p.name), p.text))  # refused if it changed since it was shown
+                except AccessDenied as error:
+                    found[p.id] = error
+            found |= read_together(self.client, shots, should_stop=lambda: self.stage == "stopped")
+            if self.stage == "stopped":
+                return
+            with lock:
+                for p in group:
+                    if isinstance(found[p.id], ReadResult):
+                        self.results.append(found[p.id])
+                    else:
+                        self.skipped.append((p.name, str(found[p.id])))
+                down = [e for e in found.values() if isinstance(e, (SarvamError, BudgetExceeded))
+                        and not isinstance(e, BadOutput)]
+                if down:
+                    failures, problem = failures + 1, down[0]
+                    ended_early |= failures >= FAILURES_IN_A_ROW or any(isinstance(e, BudgetExceeded) for e in down)
+                elif shots:
+                    failures = 0
+                self.busy -= {p.id for p in group}
+                done += len(group)
+                self.progress = ("Reading images with gemma4", done, len(wanted))
+            self._changed()
+
+        with ThreadPoolExecutor(max_workers=CALLS_AT_ONCE) as pool:
+            list(pool.map(read, batches(wanted, size=lambda p: len(p.jpeg))))
         self._tell("")
+        if ended_early:
+            self.notice = f"Reading ended early. {problem}"
+        elif problem and not self.results:
+            self.notice = str(problem)
+        place = {image_id: n for n, (image_id, _) in enumerate(self.queue)}
+        self.results.sort(key=lambda result: place[result.image_id])  # calls finish in any order
         self.topics = group_topics(self.results)
         self._close_folder()
         self._go("reading", "topics")
 
     def _plan(self, topics: list[Topic], prefs: Prefs) -> None:
         so_far = (0, 0)
+        self.searches, self.searching = [], set()
         self._tell("Planning with sarvam-105b")
         try:
             search = self._services.make_search()
 
             def told(query: str, sites: list[str]) -> list[dict]:
-                self._tell(f"Searching the web for “{query}”", *so_far)
-                pages = search(query, sites)
+                with self._lock:
+                    place = len(self.searches)
+                    self.searches.append(query)
+                    self.searching.add(place)
                 self._tell("Planning with sarvam-105b", *so_far)
-                return pages
+                try:
+                    return search(query, sites)
+                finally:
+                    with self._lock:
+                        self.searching.discard(place)
+                    self._changed()
 
             def progress(done: int, total: int) -> None:
                 nonlocal so_far
@@ -279,6 +344,7 @@ class Run:
                     if self.stage in WORKING:
                         self.stage = "stopped"
                         self.notice = "Something went wrong, so the run was stopped. Start again."
+                self._changed()
                 self._close_folder()
 
         self._worker = threading.Thread(target=safely, daemon=True)
@@ -288,13 +354,20 @@ class Run:
         if self.stage == "stopped":
             raise _Stopped
         self.progress = (what, done, total)
+        self._changed()
+
+    def _changed(self) -> None:
+        with self._news:
+            self._changes += 1
+            self._news.notify_all()
 
     def _move(self, start: str, end: str) -> bool:
         with self._lock:
             if self.stage != start:
                 return False
             self.stage = end
-            return True
+        self._changed()
+        return True
 
     def _go(self, start: str, end: str) -> None:
         if not self._move(start, end):

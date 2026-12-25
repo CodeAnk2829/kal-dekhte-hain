@@ -1,12 +1,13 @@
 """Every reply here is fake. No test contacts Sarvam or reads a real key."""
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
 
 from agent.sarvam_api.budget import Budget, BudgetExceeded
-from agent.sarvam_api.client import BadOutput, SarvamClient, SarvamError
+from agent.sarvam_api.client import BadOutput, Rejected, SarvamClient, SarvamError
 
 MESSAGES = [{"role": "user", "content": "Hello"}]
 
@@ -211,3 +212,27 @@ def test_logs_and_errors_hold_no_content_or_key(connect, caplog, ledger):
     for text in (caplog.text, str(error.value), ledger.read_text()):
         assert "CANARY" not in text and "test-key" not in text
     assert "gemma4" in caplog.text
+
+
+def test_a_refused_request_is_told_apart_from_a_bad_key(connect):
+    with pytest.raises(Rejected):
+        connect(FakeSarvam(413)).chat("gemma4", MESSAGES, max_tokens=5)
+    with pytest.raises(SarvamError) as error:
+        connect(FakeSarvam(401)).chat("gemma4", MESSAGES, max_tokens=5)
+    assert not isinstance(error.value, Rejected)
+
+
+def test_calls_at_once_stay_inside_the_run_limit(connect):
+    """Eight calls start together, but the money lasts for fewer."""
+    fake = FakeSarvam(answer(tokens=(1, 500)))  # 0.045 each for gemma4, as much as estimated
+    client = connect(fake, run_cap=0.2)
+
+    def ask(_):
+        try:
+            return client.chat("gemma4", MESSAGES, max_tokens=500).cost
+        except BudgetExceeded:
+            return None
+
+    with ThreadPoolExecutor(8) as pool:
+        costs = list(pool.map(ask, range(8)))
+    assert None in costs and any(costs) and client.budget.run_spent <= 0.2

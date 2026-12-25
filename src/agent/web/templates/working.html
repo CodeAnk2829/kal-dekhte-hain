@@ -1,15 +1,35 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% import "macros.html" as m %}
 {% block title %}Working{% endblock %}
 {% block main %}
 {% set what, done, total = run.progress %}
-<div class="working">
-  <h1>{{ what or ("Pick a folder in the window that opened" if stage == "choosing" else "Getting ready") }}</h1>
-  {% if total %}
-  <progress value="{{ done }}" max="{{ total }}"></progress>
-  <p>{{ done }} of {{ total }} done</p>
-  {% endif %}
-  {% if stage == "checking" %}<p>These checks happen on this Mac. The first image can take half a minute.</p>
-  {% elif stage == "reading" %}<p>Only the images you ticked are being sent.</p>
-  {% elif stage == "planning" %}<p>This can take a few minutes. Only your topics are sent, never your images.</p>{% endif %}
-</div>
+<h1>{{ what or ("Pick a folder in the window that opened" if stage == "choosing" else "Getting ready") }}</h1>
+{% if stage != "choosing" %}
+{% if total %}<progress value="{{ done }}" max="{{ total }}" aria-label="Progress">{{ done }} of {{ total }}</progress>
+{% else %}<progress aria-label="Working"></progress>{% endif %}
+<p class="count">{% if total %}<b>{{ done }} of {{ total }} {{ "topics" if stage == "planning" else "images" }} done.</b> {% endif %}
+{% if stage == "checking" %}These checks happen on this Mac. The first image can take half a minute.
+{% elif stage == "reading" %}Only the images you ticked are being sent.
+{% elif stage == "planning" %}This can take a few minutes. Only your topics are sent, never your images.{% endif %}</p>
+{% endif %}
+{% if rows %}
+<ul class="list progress">
+  {% for row in rows %}
+  <li{% if row.now %} class="now"{% endif %}>
+    {% if row.shown %}<img src="/thumb/{{ row.id }}" alt="" width="44" height="44">{% else %}<i class="blank"></i>{% endif %}
+    <b>{{ row.title }}</b>
+    <span>{% if row.genre %}{{ m.genre(row.genre) }}{% endif %}</span>
+    <em class="state{% if row.now %} now{% elif row.state in ("Read", "Checked") %} ok{% endif %}">{{ row.state }}</em>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if stage == "planning" and run.searches %}
+{% set searches = run.searches|list %}
+<h2>Looking for resources</h2>
+<ul class="list searches">
+  {% for query in searches|reverse %}
+  <li><b>{{ query }}</b>{% if loop.revindex0 in run.searching %}<em class="state now">Searching</em>{% else %}<em class="state ok">Searched</em>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

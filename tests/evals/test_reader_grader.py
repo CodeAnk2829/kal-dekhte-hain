@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -92,10 +93,13 @@ class FakeSarvam:
     def estimate(self, *_, **__):
         return 0.1
 
-    def chat(self, *_, **__):
+    def chat(self, model, messages, **_):
         self.sent += 1
-        return ChatResult(json.dumps({"topic": "Hashing", "summary": "s", "visible_source": "",
-                                      "genre": "System Design", "confidence": 1}), [], "stop", 0.0)
+        answer = {"topic": "Hashing", "summary": "s", "visible_source": "", "genre": "System Design", "confidence": 1}
+        text = " ".join(part["text"] for part in messages[-1]["content"] if part["type"] == "text")
+        labels = re.findall(r"^Screenshot (\w+)|(?<= )Screenshot (\w+)", text)
+        shared = {"screenshots": [{"screenshot": a or b, **answer} for a, b in labels]}
+        return ChatResult(json.dumps(shared if labels else answer), [], "stop", 0.0)
 
 
 def test_nothing_is_sent_without_yes(workspace, capsys):
@@ -105,11 +109,20 @@ def test_nothing_is_sent_without_yes(workspace, capsys):
     assert client.sent == 0 and "₹0.60" in out and "--yes" in out
 
 
-def test_run_skips_private_and_missing_images(workspace, capsys):
+@pytest.mark.parametrize("options, calls", [([], 2), (["--alone"], 6)])
+def test_run_skips_private_and_missing_images(workspace, capsys, options, calls):
     client = FakeSarvam()
-    run.main(["--split", "dev", "--yes"], client)
+    run.main(["--split", "dev", "--yes", *options], client)
     out = capsys.readouterr().out
-    assert client.sent == 6  # one screenshot and five tricks
+    assert client.sent == calls  # one screenshot and five tricks
     assert "private.png" in out and "one-time code" in out and "gone.png" in out
     saved = list((workspace / "runs" / "reader").glob("*.json"))
     assert len(saved) == 1 and json.loads(saved[0].read_text())["model"] == "gemma4"
+
+
+def test_trick_images_are_spread_among_the_others():
+    """A trick is only a fair test of a shared call if it sits next to real screenshots."""
+    real, tricks = {f"r{n}": n for n in range(21)}, {f"t{n}": n for n in range(5)}
+    names = list(run._spread(real | tricks, tricks))
+    assert sorted(names) == sorted(real | tricks)
+    assert all(sum(name in tricks for name in names[n:n + 4]) == 1 for n in range(0, 20, 4))

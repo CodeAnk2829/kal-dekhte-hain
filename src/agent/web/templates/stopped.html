@@ -2,9 +2,9 @@
 {% block title %}Stopped{% endblock %}
 {% block main %}
 <h1>Stopped</h1>
-<p>Access to your folder has ended and nothing more will be sent. If a request was already on its way, it may still be charged.</p>
+<p>Access to your folder has ended and nothing more will be sent. Requests already on their way may still be charged.</p>
 <div class="pair">
-  {% if run.added %}<form method="post" action="/undo">{{ m.token(run) }}<button>Undo {{ run.added }} added</button></form>{% endif %}
   <form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start again</button></form>
+  {% if run.added %}<form method="post" action="/undo">{{ m.token(run) }}<button>Undo {{ run.added }} added</button></form>{% endif %}
 </div>
 {% endblock %}

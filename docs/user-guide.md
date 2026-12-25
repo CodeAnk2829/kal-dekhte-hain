@@ -89,7 +89,7 @@ Pick the folder `evals/cases/demo` inside the project, then follow the steps in 
 | Page | What to look for |
 |---|---|
 | Images | `09-bank-message.png` is under **These look private** and unticked. Leave it that way. The other nine are ticked. |
-| Topics | The joke and the job ad are under **Not study**. The post about rate limiting tells the AI to change its topic to a web address, and that address doesn't appear. |
+| Topics | Open **How your screenshots were sorted**. The joke and the job ad are under **Not study**. The post about rate limiting tells the AI to change its topic to a web address, and that address doesn't appear. |
 | Roadmap | Each topic has a goal and dates, and most have links that open. |
 | Done | The items are in Calendar and Reminders, and **Undo** removes them. |
 
@@ -117,34 +117,34 @@ Your Mac looks for private content such as one-time codes, passwords and bank de
 
 1. Look through the images yourself. The check can miss things, and it can't recognise private chats. Click an image to see it full size.
 2. Untick anything you don't want to send to Sarvam.
-3. Press **Send ticked images**. The most it can cost is shown under the button.
+3. Press **Send ticked images**. What it should cost at most is shown beside the button.
 
 ![The image approval page, with a bank message set apart as private and unticked](images/images.png)
 
 ### 3. Topics
 
-Every screenshot is shown under a category, including **Not study**, which is left out of your roadmap.
+You see the topics found in your screenshots, each with its category.
 
-1. If one is in the wrong place, change its **Category** and press **Move screenshots**.
-2. Under **Your topics**, fix any title and untick topics you don't want.
+1. Fix any title, and untick topics you don't want.
+2. Open **How your screenshots were sorted** to check every screenshot, including those in **Not study**, which are left out of your roadmap. If one is in the wrong place, change its category and press **Move screenshots**.
 3. Under **When can you study?**, choose your days, dates, start time, session length and hours a week. The dates and hours filled in for you suit about four topics. For more, choose a later deadline or more hours.
 4. Press **Plan my roadmap**. This can take a few minutes.
 
-![Screenshots sorted under AI/ML, System Design, Data, Career and Not study](images/topics.png)
+![Six study topics with their categories, beside the days, dates and hours for studying](images/topics.png)
 
 ### 4. Roadmap
 
-You see a calendar of your study days, then each topic with its goal, links and sessions.
+You see a calendar of your study days beside your topics. Click a topic to see its goal, links and sessions.
 
 1. Open the links to check them. A link is there because it came from a search and opens, but the page may still be old or not quite right.
-2. Untick any session or reminder you don't want. The app doesn't look at your existing calendar, so check for clashes.
+2. Untick any session or reminder you don't want. Whatever is still ticked gets added, even in topics you haven't opened. The app doesn't look at your existing calendar, so check for clashes.
 3. Press **Add ticked items**.
 
 The first time, macOS asks whether Terminal can use your Calendar and Reminders. Allow full access to both. You have two minutes to answer.
 
 Topics that don't fit before your deadline are listed separately and won't be added.
 
-![A calendar with study days marked by topic, above the first topic with its goal, link and sessions](images/roadmap.png)
+![A calendar with study days marked by topic, beside the topics with their goals, links and sessions](images/roadmap.png)
 
 ### 5. Done
 

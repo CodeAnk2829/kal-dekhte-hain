@@ -7,10 +7,11 @@
 </li>
 {% endmacro %}
 {% block title %}Choose images{% endblock %}
+{% block width %}wide{% endblock %}
 {% block main %}
 <h1>Which images can be sent to Sarvam?</h1>
 <p>Untick anything private. The check on this Mac can miss things, and it can't recognise private chats, so look through them yourself.</p>
-<form method="post" action="/images">{{ m.token(run) }}
+<form method="post" action="/images" class="counts">{{ m.token(run) }}
   {% if flagged %}
   <section class="flagged">
     <h2>These look private</h2>
@@ -26,8 +27,8 @@
   {% endif %}
   {{ m.skipped(run) }}
   <div class="decide">
+    <p><b class="ticked">of {{ run.pictures|length }} ticked</b>All {{ run.pictures|length }} should cost at most ₹{{ "%.2f"|format(most) }} before GST. Fewer cost less.</p>
     <button class="main">Send ticked images</button>
-    <p class="small">All {{ run.pictures|length }} would cost at most ₹{{ "%.2f"|format(most) }} before GST. Fewer cost less.</p>
   </div>
 </form>
 {% endblock %}

@@ -9,7 +9,8 @@ from agent.models import Step
 from agent.planning.planner import PlanResult
 from agent.planning.search import SearchBlocked
 from agent.sarvam_api.budget import BudgetExceeded
-from agent.sarvam_api.client import SarvamError
+from agent.sarvam_api.client import BadOutput, SarvamError
+from agent.web.run import CALLS_AT_ONCE
 from tests.web.fakes import FOUND, IMAGES, STUDY, AppRun
 
 
@@ -107,15 +108,37 @@ def test_one_failed_image_does_not_stop_the_run(app_run):
 
 
 def test_stops_early_when_sarvam_keeps_failing(tmp_path):
-    names = {f"{n}.png": SarvamError("bad key") for n in range(8)}
+    names = {f"{n}.png": SarvamError("bad key") for n in range(50)}
     app_run = AppRun(tmp_path, names)
-    assert "bad key" in app_run.go_to_topics(names) and len(app_run.client.read) == 3
+    page = app_run.go_to_topics(names)
+    assert "bad key" in page and "not sent" in page and app_run.client.reader_calls < 3 + CALLS_AT_ONCE
+
+
+def test_says_why_when_nothing_could_be_read(tmp_path):
+    app_run = AppRun(tmp_path, {"a.png": SarvamError("bad key")})
+    assert "bad key" in app_run.go_to_topics(["a.png"])
 
 
 def test_spending_limit_keeps_what_was_read(tmp_path):
-    app_run = AppRun(tmp_path, {"a.png": STUDY, "b.png": BudgetExceeded("run limit reached"), "c.png": STUDY})
-    page = app_run.go_to_topics(["a.png", "b.png", "c.png"])
-    assert "run limit reached" in page and len(app_run.client.read) <= 3
+    names = {f"{n}.png": STUDY for n in range(4)} | {f"{n}.png": BudgetExceeded("run limit reached") for n in range(4, 9)}
+    app_run = AppRun(tmp_path, names)
+    page = app_run.go_to_topics(names)
+    run = app_run.app.current_run()
+    assert "run limit reached" in page and len(run.results) + len(run.skipped) == 9
+
+
+def test_many_images_need_few_calls(tmp_path):
+    app_run = AppRun(tmp_path, {f"{n}.png": STUDY for n in range(20)})
+    app_run.go_to_topics([f"{n}.png" for n in range(20)])
+    assert app_run.client.reader_calls == 5 and len(app_run.app.current_run().results) == 20
+
+
+def test_calls_run_at_the_same_time_and_keep_the_order(tmp_path):
+    app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": f"Topic {n}"} for n in range(8)})
+    app_run.client.before_reply = threading.Barrier(2, timeout=5).wait  # opens only when two calls are waiting
+    app_run.go_to_topics([f"{n}.png" for n in range(8)])
+    run = app_run.app.current_run()
+    assert [r.image_id for r in run.results] == [image_id for image_id, _ in run.queue]
 
 
 def test_folder_access_ends_after_reading(app_run):
@@ -276,7 +299,7 @@ def test_no_or_unknown_items_adds_nothing(app_run, keys):
 def test_topic_that_does_not_fit_is_listed(app_run):
     app_run.client.hours = 40
     page = app_run.go_to_roadmap()
-    assert "does not fit" in page and app_run.boxes("item") == {}
+    assert "does not fit before Sun 31 Jan" in page and app_run.boxes("item") == {}
 
 
 def test_only_60_items_start_ticked(app_run):
@@ -346,13 +369,13 @@ def test_stop_while_reading(app_run):
     app_run.browser.post("/images", data={"run": run_id, "image": ids})
     started.wait(5)
     working = app_run.browser.get("/").text
-    assert "Stop" in working and 'http-equiv="refresh"' in working
+    assert "Stop" in working and "data-live" in working
     app_run.browser.post("/stop", data={"run": run_id})
     assert app_run.app.current_run().has_folder_access is False
     go_on.set()
     assert "Stopped" in app_run.page
     app_run.app.current_run().wait()
-    assert len(app_run.client.read) == 1 and "Stopped" in app_run.page
+    assert app_run.client.reader_calls == 1 and app_run.app.current_run().results == [] and "Stopped" in app_run.page
 
 
 def test_stop_while_planning(app_run):
@@ -386,7 +409,7 @@ def test_text_from_images_and_pages_cannot_run(tmp_path):
     assert "<script" not in pages and "&lt;script&gt;" in pages
 
 
-def test_page_made_while_work_finishes_still_refreshes(app_run):
+def test_page_made_while_work_finishes_is_still_live(app_run):
     """The stage changes halfway through making the page."""
     run = app_run.app.current_run()
     run.stage = "planning"
@@ -396,7 +419,7 @@ def test_page_made_while_work_finishes_still_refreshes(app_run):
             run.stage = "stopped"
             return super().__iter__()
     run.progress = Changing(("Planning", 0, 0))
-    assert 'http-equiv="refresh"' in app_run.browser.get("/").text
+    assert "data-live" in app_run.browser.get("/").text
     assert "Stopped" in app_run.page
 
 
@@ -411,3 +434,161 @@ def test_unexpected_problem_has_a_message(app_run):
 def test_spending_is_always_shown(app_run):
     assert "₹0.02" in app_run.go_to_topics() and re.search(r"₹12\.00", app_run.page)
     assert set(IMAGES) >= {"study.png"}
+
+
+# What each page shows
+
+def states(page):
+    return re.findall(r'class="state[^"]*">([^<]+)<', page)
+
+
+def test_each_image_shows_its_own_progress(tmp_path, monkeypatch):
+    """With one call at a time: four are read, four are being read, one waits."""
+    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": f"Topic {n}"} for n in range(9)})
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    app_run.approve([f"{n}.png" for n in range(9)])
+    assert states(seen[0]) == ["Reading"] * 4 + ["Waiting"] * 5
+    assert states(seen[1]) == ["Read"] * 4 + ["Reading"] * 4 + ["Waiting"]
+    assert "4 of 9 images done" in seen[1]
+    read_first = app_run.client.read[0][0]
+    assert f"Topic {read_first}" in seen[1] and f"Topic {read_first}" not in seen[0]
+
+
+def test_unreadable_image_is_not_shown_as_read(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    app_run = AppRun(tmp_path, {f"{n}.png": BadOutput("cut off") for n in range(5)})
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    app_run.approve([f"{n}.png" for n in range(5)])
+    assert states(seen[-1]) == ["Skipped"] * 4 + ["Reading"]
+
+
+def test_searches_are_listed_while_planning(app_run):
+    app_run.go_to_topics()
+    seen = []
+    real = app_run._search
+    app_run._search = lambda query, sites: seen.append(app_run.browser.get("/").text) or real(query, sites)
+    app_run.services.make_search = lambda: app_run._search
+    app_run.send("/topics", **app_run.topic_form())
+    assert app_run.queries and app_run.queries[0] in seen[0] and 'class="state now">Searching<' in seen[0]
+
+
+def test_small_previews_are_small_and_private(app_run):
+    app_run.pick_folder()
+    small = app_run.browser.get(f"/thumb/{app_run.image_id('study.png')}")
+    assert small.status_code == 200 and small.headers["Content-Type"] == "image/jpeg" and len(small.data) < 20_000
+    assert app_run.browser.get("/thumb/unknown").status_code == 404
+    assert app_run.app.test_client().get(f"/thumb/{app_run.image_id('study.png')}").status_code == 403
+
+
+def test_calendar_names_the_topic_on_each_day(app_run):
+    page = app_run.go_to_roadmap()
+    days = re.findall(r'<td class="study tone-system-design">.*?</td>', page, re.S)
+    assert len(days) == 2 and all("Consistent hashing" in day for day in days)
+
+
+def test_done_page_names_the_first_session_added(app_run):
+    app_run.go_to_roadmap()
+    events = [i for i in app_run.app.current_run().items if i.kind == "event"]
+    page = app_run.add_items([events[1].key])
+    assert "Wed 6 Jan" in page and "Mon 4 Jan" not in page
+
+
+def test_done_page_without_sessions(app_run):
+    app_run.go_to_roadmap()
+    reminder = next(i for i in app_run.app.current_run().items if i.kind == "reminder")
+    page = app_run.add_items([reminder.key])
+    assert "Added 1 item" in page and "First session" not in page
+
+
+def test_roadmap_says_closed_topics_are_added_too(app_run):
+    """The page can't count boxes in closed topics, so it must not show a number."""
+    page = app_run.go_to_roadmap()
+    assert "in closed topics too" in page and 'class="ticked"' not in page
+
+
+# Live updates
+
+def events(reply):
+    """Each update as (name, page)."""
+    return [(name, json.loads(data)) for name, data in re.findall(r"event: (\w+)\ndata: (.*)\n\n", reply.text)]
+
+
+def test_updates_arrive_without_asking_again(app_run):
+    """One request, opened while the first image is being read, brings every change and then the next step."""
+    app_run.pick_folder()
+    started, go_on = threading.Event(), threading.Event()
+    app_run.client.before_reply = lambda: (started.set(), go_on.wait(5))
+    run = app_run.app.current_run()
+    app_run.browser.post("/images", data={"run": run.id, "image": [app_run.image_id("study.png")]})
+    started.wait(5)
+    threading.Timer(0.1, go_on.set).start()
+    reply = app_run.browser.get("/events")
+    assert reply.mimetype == "text/event-stream"
+    found = events(reply)
+    assert found[-1][0] == "next" and {name for name, _ in found[:-1]} == {"page"}
+    assert "Reading" in states(found[0][1])
+    assert "http-equiv" not in found[0][1]
+
+
+def test_updates_keep_the_message_for_the_next_page(app_run):
+    app_run.pick_folder()
+    run = app_run.app.current_run()
+    run.notice = "Something to say"
+    assert events(app_run.browser.get("/events")) == [("next", None)]
+    assert "Something to say" in app_run.page
+
+
+def test_updates_are_private_and_only_our_script_can_run(app_run):
+    assert app_run.app.test_client().get("/events").status_code == 403
+    rules = app_run.browser.get("/").headers["Content-Security-Policy"]
+    assert "script-src 'self';" in rules and "connect-src 'self';" in rules
+    assert "unsafe-eval" not in rules and "script-src 'self' 'unsafe-inline'" not in rules
+    pages = app_run.browser.get("/").text + app_run.pick_folder()
+    assert re.findall(r"<script[^>]*>", pages) == []  # only the progress page needs it
+
+
+def test_text_from_images_cannot_run_in_an_update(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    bad = "<img src=x onerror=alert(1)>\n\nevent: next"
+    app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": bad} for n in range(5)})
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    app_run.approve([f"{n}.png" for n in range(5)])
+    assert "&lt;img src=x" in seen[-1] and "<img src=x" not in seen[-1]
+
+
+# The line of steps
+
+def line(page):
+    """Each station as (name, done, current), or [] when the line isn't shown."""
+    found = re.search(r'<ol class="metro.*?</ol>', page, re.S)
+    return [(name, "passed" in attributes, "aria-current" in attributes)
+            for attributes, name in re.findall(r"<li([^>]*)>([A-Za-z]+)", found[0])] if found else []
+
+
+def test_line_appears_only_after_a_folder_is_picked(app_run):
+    assert line(app_run.page) == []
+    app_run.services.pick_folder = lambda: seen.append(line(app_run.browser.get("/").text)) or app_run.folder
+    seen = []
+    page = app_run.pick_folder()
+    assert seen == [[]]  # the picker is still open
+    assert line(page) == [("Folder", True, False), ("Images", False, True), ("Topics", False, False),
+                          ("Roadmap", False, False), ("Done", False, False)]
+    assert page.index("<main") < page.index('class="metro')
+    assert line(app_run.send("/stop")) == []
+
+
+def test_line_moves_while_working_and_ends_at_done(app_run):
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    page = app_run.approve(["study.png"])
+    assert 'class="metro moving"' in seen[0] and 'class="metro"' in page
+    app_run.send("/topics", **app_run.topic_form())
+    assert all(done for _, done, _ in line(app_run.add_items()))

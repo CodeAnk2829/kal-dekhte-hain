@@ -6,6 +6,7 @@ so the real spend should never be more than the recorded one.
 import json
 import logging
 import random
+import threading
 import time
 from dataclasses import dataclass
 
@@ -36,6 +37,10 @@ class BadOutput(SarvamError):
     """The model replied, but the reply was empty, cut off or broken."""
 
 
+class Rejected(SarvamError):
+    """Sarvam would not take this request, for example because it was too big."""
+
+
 @dataclass(frozen=True)
 class ChatResult:
     content: str
@@ -45,10 +50,13 @@ class ChatResult:
 
 
 class SarvamClient:
+    """Can be used by several threads at once."""
+
     def __init__(self, api_key: str, budget: Budget, transport=None, sleep=time.sleep):
         self.budget = budget
         self._sleep = sleep
         self._prices: dict[str, dict] | None = None
+        self._asking_prices = threading.Lock()
         self._http = httpx.Client(timeout=120, transport=transport,
                                   headers={"Authorization": f"Bearer {api_key}"})
 
@@ -60,7 +68,7 @@ class SarvamClient:
                 **{name: value for name, value in options.items() if value is not None}}
         estimate = self.estimate(model, messages, max_tokens=max_tokens, tools=tools,
                                  response_format=response_format)
-        return self._read(model, self._send(model, body, estimate), estimate)
+        return self._send(model, body, estimate)
 
     def estimate(self, model: str, messages: list[dict], *, max_tokens: int,
                  tools=None, response_format=None) -> float:
@@ -75,32 +83,33 @@ class SarvamClient:
         tokens += _text_tokens(tools) + _text_tokens(response_format)
         return self._cost(model, tokens, max_tokens)
 
-    def _send(self, model: str, body: dict, estimate: float) -> httpx.Response:
+    def _send(self, model: str, body: dict, estimate: float) -> ChatResult:
         problem = ""
         for attempt in range(TRIES):
-            self.budget.check(estimate)
             wait = random.uniform(0.5, 1) * 2 ** (attempt + 1)
-            try:
-                reply = self._http.post(f"{API}/chat/completions", json=body)
-            except (httpx.ConnectError, httpx.ConnectTimeout):
-                problem = "Could not reach Sarvam. Check your internet connection."
-            except httpx.TransportError:
-                # The call may have gone through and been charged.
-                self.budget.record(estimate)
-                problem = "Sarvam's reply did not arrive."
-            else:
-                if reply.status_code == 200:
-                    return reply
-                log.info("%s: HTTP %s on try %s", model, reply.status_code, attempt + 1)
-                if reply.status_code not in _RETRY:
-                    raise SarvamError(_STOP.get(
-                        reply.status_code, f"Sarvam rejected the request (HTTP {reply.status_code})."))
-                if reply.status_code not in _NOT_CHARGED:
+            with self.budget.hold(estimate):  # not while waiting to try again
+                try:
+                    reply = self._http.post(f"{API}/chat/completions", json=body)
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    problem = "Could not reach Sarvam. Check your internet connection."
+                except httpx.TransportError:
+                    # The call may have gone through and been charged.
                     self.budget.record(estimate)
-                problem = _RETRY[reply.status_code]
-                asked = reply.headers.get("Retry-After", "")
-                if asked.isdecimal():
-                    wait = min(float(asked), LONGEST_WAIT)
+                    problem = "Sarvam's reply did not arrive."
+                else:
+                    if reply.status_code == 200:
+                        return self._read(model, reply, estimate)
+                    log.info("%s: HTTP %s on try %s", model, reply.status_code, attempt + 1)
+                    if reply.status_code in _STOP:
+                        raise SarvamError(_STOP[reply.status_code])
+                    if reply.status_code not in _RETRY:
+                        raise Rejected(f"Sarvam rejected the request (HTTP {reply.status_code}).")
+                    if reply.status_code not in _NOT_CHARGED:
+                        self.budget.record(estimate)
+                    problem = _RETRY[reply.status_code]
+                    asked = reply.headers.get("Retry-After", "")
+                    if asked.isdecimal():
+                        wait = min(float(asked), LONGEST_WAIT)
             if attempt + 1 < TRIES:
                 self._sleep(wait)
         raise SarvamError(problem)
@@ -140,14 +149,15 @@ class SarvamClient:
         return (tokens_in * rates[0] + tokens_out * rates[1]) / 1_000_000
 
     def _live_prices(self) -> dict[str, dict]:
-        if self._prices is None:
-            try:
-                reply = self._http.get(f"{API}/models")
-                reply.raise_for_status()
-                self._prices = {m["id"]: m.get("pricing") or {} for m in reply.json()["data"]}
-            except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
-                raise SarvamError("Could not get Sarvam's current prices, so no call was made.") from error
-        return self._prices
+        with self._asking_prices:
+            if self._prices is None:
+                try:
+                    reply = self._http.get(f"{API}/models")
+                    reply.raise_for_status()
+                    self._prices = {m["id"]: m.get("pricing") or {} for m in reply.json()["data"]}
+                except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+                    raise SarvamError("Could not get Sarvam's current prices, so no call was made.") from error
+            return self._prices
 
 
 def _text_tokens(value) -> float:

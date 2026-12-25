@@ -35,6 +35,7 @@ def protect(app: Flask, token: str, cookie: str) -> None:
     def lock_down(response):
         response.headers["Content-Security-Policy"] = (
             "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; connect-src 'self'; "
             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Content-Type-Options"] = "nosniff"

@@ -2,11 +2,17 @@
 {% block title %}Done{% endblock %}
 {% block main %}
 {% if run.added %}
+<div class="seal">{{ m.tick() }}</div>
 <h1>Added {{ run.added }} item{{ "" if run.added == 1 else "s" }} to your Study Roadmap</h1>
 <p>Open Calendar and Reminders to see them. You can undo now, or the next time you open this app.</p>
+<dl class="list facts">
+  {% if first %}<div><dt>First session</dt><dd><b>{{ first.title|replace("Study: ", "", 1) }}</b>{{ first.start|day }}, {{ first.start|clock }} to {{ first.end|clock }}</dd></div>{% endif %}
+  <div><dt>Calendar</dt><dd>{{ events }} study session{{ "" if events == 1 else "s" }}</dd></div>
+  <div><dt>Reminders</dt><dd>{{ reminders }} topic{{ "" if reminders == 1 else "s" }} to finish</dd></div>
+</dl>
 <div class="pair">
-  <form method="post" action="/undo">{{ m.token(run) }}<button>Undo</button></form>
   <form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start another</button></form>
+  <form method="post" action="/undo">{{ m.token(run) }}<button>Undo</button></form>
 </div>
 {% else %}
 <h1>Nothing from this run is left in Calendar or Reminders</h1>

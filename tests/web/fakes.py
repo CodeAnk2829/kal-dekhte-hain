@@ -34,7 +34,7 @@ class FakeClient:
     def __init__(self, images):
         self.images, self.budget = images, FakeBudget()
         self.read, self.planner_requests, self.before_reply = [], [], lambda: None
-        self.hours, self.planner_error = 2, None
+        self.hours, self.planner_error, self.reader_calls = 2, None, 0
 
     def estimate(self, *_, **__):
         return 0.1
@@ -43,12 +43,18 @@ class FakeClient:
         self.before_reply()
         self.budget.run_spent += 0.02
         if model == "gemma4":
-            name = re.search(r"file:(\S+)", messages[-1]["content"][-1]["text"])[1]
-            self.read.append(name)
-            answer = self.images[name]
-            if isinstance(answer, Exception):
-                raise answer
-            reply = {"visible_source": "Asha Example", "confidence": 0.9, **answer}
+            text = " ".join(part["text"] for part in messages[-1]["content"] if part["type"] == "text")
+            names, labels = re.findall(r"file:(\S+)", text), re.findall(r"Screenshot (\w+)", text)
+            self.read += names
+            self.reader_calls += 1
+            answers = [self.images[name] for name in names]
+            for answer in answers:
+                if isinstance(answer, Exception) and (not labels or not isinstance(answer, BadOutput)):
+                    raise answer
+            replies = [{"visible_source": "Asha Example", "confidence": 0.9, **answer} if isinstance(answer, dict)
+                       else {} for answer in answers]
+            reply = {"screenshots": [{"screenshot": label, **reply} for label, reply in zip(labels, replies)]
+                     } if labels else replies[0]
             return ChatResult(json.dumps(reply), [], "stop", 0.02)
         self.planner_requests.append(json.loads(json.dumps(messages)))
         if self.planner_error:
@@ -110,7 +116,7 @@ class AppRun:
         """The current page, once any work has finished."""
         for _ in range(400):
             shown = self.browser.get("/").text
-            if 'http-equiv="refresh"' not in shown:
+            if "data-live" not in shown:
                 return shown
             time.sleep(0.01)
         raise AssertionError("still working")
