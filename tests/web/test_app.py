@@ -561,3 +561,34 @@ def test_text_from_images_cannot_run_in_an_update(tmp_path, monkeypatch):
     app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
     app_run.approve([f"{n}.png" for n in range(5)])
     assert "&lt;img src=x" in seen[-1] and "<img src=x" not in seen[-1]
+
+
+# The line of steps
+
+def line(page):
+    """Each station as (name, done, current), or [] when the line isn't shown."""
+    found = re.search(r'<ol class="metro.*?</ol>', page, re.S)
+    return [(name, "passed" in attributes, "aria-current" in attributes)
+            for attributes, name in re.findall(r"<li([^>]*)>([A-Za-z]+)", found[0])] if found else []
+
+
+def test_line_appears_only_after_a_folder_is_picked(app_run):
+    assert line(app_run.page) == []
+    app_run.services.pick_folder = lambda: seen.append(line(app_run.browser.get("/").text)) or app_run.folder
+    seen = []
+    page = app_run.pick_folder()
+    assert seen == [[]]  # the picker is still open
+    assert line(page) == [("Folder", True, False), ("Images", False, True), ("Topics", False, False),
+                          ("Roadmap", False, False), ("Done", False, False)]
+    assert page.index("<main") < page.index('class="metro')
+    assert line(app_run.send("/stop")) == []
+
+
+def test_line_moves_while_working_and_ends_at_done(app_run):
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    page = app_run.approve(["study.png"])
+    assert 'class="metro moving"' in seen[0] and 'class="metro"' in page
+    app_run.send("/topics", **app_run.topic_form())
+    assert all(done for _, done, _ in line(app_run.add_items()))

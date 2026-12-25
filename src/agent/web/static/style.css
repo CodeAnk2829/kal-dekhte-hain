@@ -32,16 +32,25 @@ main.wide { max-width: 1160px }
 
 /* Header */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; min-height: 68px; padding: 10px 32px; background: var(--sheet); border-bottom: 1px solid var(--line) }
-.name { margin: 0; font-size: 15px; color: var(--quiet); white-space: nowrap }
+.name { margin: 0 auto 0 0; font-size: 15px; color: var(--quiet); white-space: nowrap }
 .name span { font: 600 20px/1.3 "Kohinoor Devanagari", sans-serif; color: var(--text); margin-right: 6px }
-.steps { display: flex; gap: 24px; margin-right: auto; font-size: 15px; color: var(--quiet) }
-.steps li { display: flex; align-items: center; gap: 5px }
-.steps .past { color: var(--text) }
-.steps [aria-current] { color: var(--blue); font-weight: 600 }
 .tick { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .spent { margin: 0; font-size: 13px; line-height: 1.4; color: var(--quiet); text-align: right; font-variant-numeric: tabular-nums }
 .spent b { color: var(--text) }
 .spent.warn { background: var(--amber); color: #6b4700; padding: 4px 10px; border-radius: 8px }
+
+/* The steps, as stations on a metro line. Each station draws the track back to the one before. */
+.metro { display: grid; grid-template-columns: repeat(5, 1fr); max-width: 480px; margin: -12px auto 36px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--quiet) }
+.metro li { position: relative; padding-top: 24px }
+.metro li::before { content: ""; box-sizing: border-box; position: absolute; top: 2px; left: calc(50% - 6px); z-index: 1; width: 12px; height: 12px; border: 2px solid #a9b1bf; border-radius: 50%; background: var(--sheet) }
+.metro li + li::after { content: ""; position: absolute; top: 6.5px; right: 50%; width: 100%; height: 3px; background: #d3d8e0 }
+.metro .passed { color: var(--text) }
+.metro .passed::before { border-color: var(--blue); background: var(--blue) }
+.metro .passed + li::after { background: var(--blue) }
+.metro [aria-current] { color: var(--blue); font-weight: 600 }
+.metro [aria-current]::before { top: 0; left: calc(50% - 8px); width: 16px; height: 16px; border: 4px solid var(--blue) }
+.metro.moving [aria-current] + li::after { background: linear-gradient(var(--blue), var(--blue)) 0 0 / 24px 100% no-repeat #d3d8e0; animation: train 1.8s cubic-bezier(.45, 0, .25, 1) infinite }
+@keyframes train { from { background-position: -24px 0 } to { background-position: calc(100% + 24px) 0 } }
 
 /* Controls */
 button { font: 500 15px/1.2 -apple-system, system-ui, sans-serif; padding: 9px 16px; cursor: pointer; border: 1px solid #c9cfd9; border-radius: 8px; background: var(--sheet); color: var(--text); transition: background-color .15s, border-color .15s }
@@ -223,9 +232,8 @@ caption { text-align: left; font-size: 19px; font-weight: 600; padding: 0 0 10px
   main { padding: 28px 16px 48px }
   h1 { font-size: 26px }
   .bar { padding: 10px 16px; gap: 8px 16px }
-  .steps { order: 1; width: 100%; gap: 6px 14px; font-size: 14px; flex-wrap: wrap }
-  .steps .tick { display: none }
-  .name { margin-right: auto; font-size: 0 }
+  .metro { margin: -4px auto 28px }
+  .name { font-size: 0 }
   .name span { margin: 0 }
   .opening { grid-template-columns: 1fr; gap: 32px; padding-top: 0 }
   .opening h1 { font-size: 32px }
