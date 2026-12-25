@@ -1,2 +1,4 @@
 # Built from packages/ui
 apps/local/src/local_app/web/static/** linguist-generated
+# A bundled library, see the note at its top
+apps/site/vendor/** linguist-vendored

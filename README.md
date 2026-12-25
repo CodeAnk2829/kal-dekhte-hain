@@ -163,6 +163,8 @@ It's in `apps/site/`. To see it, run this and open http://localhost:8000:
 python3 -m http.server --directory apps/site
 ```
 
+Kal, the robot, is in `robot.js`: where it sits and what it says is the `SPOTS` list. Its 3D library is `vendor/three.js`; if you use a new part of it, bundle that file again as its first lines show.
+
 GitHub publishes it again whenever a change to that folder reaches `main`.
 
 ## Test the screenshot reader
