@@ -7,8 +7,8 @@ import time
 from datetime import datetime
 
 from agent.sarvam_api.client import BadOutput, ChatResult
-from agent.web.app import create_app
-from agent.web.run import Services
+from local_app.web.app import create_app
+from agent.run import Services
 from tests.helpers import call, look, picture
 
 NOW = datetime(2027, 1, 1, 9)

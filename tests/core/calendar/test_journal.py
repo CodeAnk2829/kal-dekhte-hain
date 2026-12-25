@@ -4,10 +4,10 @@ import time
 
 import pytest
 
-from agent.apple import journal as journal_module
-from agent.apple.journal import JournalDamaged, undo, write_items
-from agent.apple.store import StoreError
-from tests.apple.samples import A, B, R, item, keys
+from agent.calendar import journal as journal_module
+from agent.calendar.journal import JournalDamaged, undo, write_items
+from agent.calendar.store import StoreError
+from tests.core.calendar.samples import A, B, R, item, keys
 
 
 class FakeStore:

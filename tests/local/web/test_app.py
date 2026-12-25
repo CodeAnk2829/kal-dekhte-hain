@@ -4,14 +4,14 @@ import threading
 
 import pytest
 
-from agent.apple.store import AccessNotGranted, StoreError
+from agent.calendar.store import AccessNotGranted, StoreError
 from agent.models import Step
 from agent.planning.planner import PlanResult
 from agent.planning.search import SearchBlocked
 from agent.sarvam_api.budget import BudgetExceeded
 from agent.sarvam_api.client import BadOutput, SarvamError
-from agent.web.run import CALLS_AT_ONCE
-from tests.web.fakes import FOUND, IMAGES, STUDY, AppRun
+from agent.run import CALLS_AT_ONCE
+from tests.local.web.fakes import FOUND, IMAGES, STUDY, AppRun
 
 
 @pytest.fixture
@@ -261,7 +261,7 @@ def test_planner_problem_goes_back_to_topics(app_run, error):
 def test_topics_that_could_not_be_planned_are_named(app_run, monkeypatch):
     def partly(client, topics, *_):
         return PlanResult([Step("t1", "Explain it.", 2, [])], ["t1"], [], ["t2"], "The planner did not finish.")
-    monkeypatch.setattr("agent.web.run.plan", partly)
+    monkeypatch.setattr("agent.run.plan", partly)
     app_run.go_to_topics(["study.png", "sql.png"])
     titles = dict(re.findall(r'name="title-(t\d)" value="([^"]+)"', app_run.page))
     page = app_run.send("/topics", **app_run.topic_form(keep=["t1", "t2"], **{f"title-{i}": t for i, t in titles.items()}))
@@ -476,7 +476,7 @@ def states(page):
 
 def test_each_image_shows_its_own_progress(tmp_path, monkeypatch):
     """With one call at a time: four are read, four are being read, one waits."""
-    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    monkeypatch.setattr("agent.run.CALLS_AT_ONCE", 1)
     app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": f"Topic {n}"} for n in range(9)})
     app_run.pick_folder()
     seen = []
@@ -490,7 +490,7 @@ def test_each_image_shows_its_own_progress(tmp_path, monkeypatch):
 
 
 def test_unreadable_image_is_not_shown_as_read(tmp_path, monkeypatch):
-    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    monkeypatch.setattr("agent.run.CALLS_AT_ONCE", 1)
     app_run = AppRun(tmp_path, {f"{n}.png": BadOutput("cut off") for n in range(5)})
     app_run.pick_folder()
     seen = []
@@ -585,7 +585,7 @@ def test_updates_are_private_and_only_our_script_can_run(app_run):
 
 
 def test_text_from_images_cannot_run_in_an_update(tmp_path, monkeypatch):
-    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    monkeypatch.setattr("agent.run.CALLS_AT_ONCE", 1)
     bad = "<img src=x onerror=alert(1)>\n\nevent: next"
     app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": bad} for n in range(5)})
     app_run.pick_folder()

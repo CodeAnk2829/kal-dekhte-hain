@@ -6,31 +6,32 @@ import calendar
 import json
 import re
 import secrets
-import subprocess
 import sys
 from collections import defaultdict
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
-from pathlib import Path
 
 from flask import Flask, Response, abort, redirect, render_template, request, stream_with_context
 from werkzeug.datastructures import MultiDict
 
-from ..apple.items import topic_of
-from ..apple.journal import MAX_ITEMS
-from ..apple.store import AppleStore
-from ..keys import MissingKey, get_key
-from ..models import GENRES, Prefs, ReadResult, Topic
+from agent.calendar.items import topic_of
+from agent.calendar.journal import MAX_ITEMS
+from agent.keys import MissingKey
+from agent.models import GENRES, Prefs, ReadResult, Topic
+from agent.planning.links import link_opens
+from agent.planning.scheduler import check_prefs
+from agent.planning.search import Searcher
+from agent.run import WORKING, Run, Services, last_added, undo_last
+from agent.sarvam_api.budget import Budget, BudgetExceeded
+from agent.sarvam_api.client import SarvamClient
+from agent.screenshots.reader import MAX_TOPIC
+
 from ..paths import CACHE, RUNS
-from ..planning.links import link_opens
-from ..planning.scheduler import check_prefs
-from ..planning.search import Searcher
-from ..sarvam_api.budget import Budget, BudgetExceeded
-from ..sarvam_api.client import SarvamClient
-from ..screenshots.privacy import check_image
-from ..screenshots.reader import MAX_TOPIC
+from ..platforms.macos.calendar import AppleStore
+from ..platforms.macos.folder_picker import ask_for_folder
+from ..platforms.macos.keychain import get_key
+from ..platforms.macos.text import check_image
 from .local import protect, serve
-from .run import WORKING, Run, Services, last_added, undo_last
 
 HEARTBEAT = 15  # seconds. A quiet connection is checked this often, so a closed page is noticed.
 STEPS = {"folder": "Folder", "images": "Images", "topics": "Topics", "roadmap": "Roadmap", "done": "Done"}
@@ -314,15 +315,6 @@ def _read_prefs(form: MultiDict, now: datetime) -> Prefs:
     return prefs
 
 
-def _ask_for_folder() -> Path | None:
-    """The macOS folder picker. None if the user cancels."""
-    answer = subprocess.run(
-        ["osascript", "-e", "activate", "-e",
-         'POSIX path of (choose folder with prompt "Pick the folder of screenshots to read")'],
-        capture_output=True, text=True)
-    return Path(answer.stdout.rstrip("\n")) if answer.returncode == 0 and answer.stdout.strip() else None
-
-
 def main() -> None:
     try:
         for name in ("sarvam", "tavily"):
@@ -331,7 +323,7 @@ def main() -> None:
         sys.exit(str(error))
     token = secrets.token_urlsafe(24)
     services = Services(
-        pick_folder=_ask_for_folder, check_image=check_image,
+        pick_folder=ask_for_folder, check_image=check_image,
         make_client=lambda: SarvamClient(get_key("sarvam"), Budget(RUNS / "spending.json")),
         make_search=lambda: Searcher(get_key("tavily"), CACHE / "search").search,
         link_opens=link_opens, make_store=AppleStore, runs=RUNS, now=datetime.now)

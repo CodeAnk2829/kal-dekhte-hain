@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from agent import keys
+from local_app.platforms.macos import keychain as keys
 
 
 @pytest.fixture

@@ -1,0 +1,18 @@
+[project]
+name = "kal-core"
+version = "0.1.0"
+description = "The Kal Dekhte Hain agent: reads screenshots, plans a roadmap, waits for approval"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.29.0",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.14,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "agent"

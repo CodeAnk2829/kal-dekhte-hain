@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 
-from agent.apple.items import make_items, within_limit
+from agent.calendar.items import make_items, within_limit
 from agent.models import Item, Resource, Schedule, Session, Step, Topic
-from tests.apple.samples import keys
+from tests.core.calendar.samples import keys
 
 TOPICS = [Topic("t1", "Hash rings", "System Design", "s", []), Topic("t2", "Caching", "System Design", "s", [])]
 STEPS = [Step("t1", "Build a ring.", 2, [Resource("Guide", "https://site.example/a", "Clear.")]),

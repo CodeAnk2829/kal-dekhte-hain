@@ -5,9 +5,10 @@ The stand-in for EventKit only knows functions that really exist.
 import EventKit
 import pytest
 
-from agent.apple.journal import undo, write_items
-from agent.apple.store import AccessNotGranted, AppleStore, StoreError
-from tests.apple.samples import A, R, keys
+from agent.calendar.journal import undo, write_items
+from agent.calendar.store import AccessNotGranted, StoreError
+from local_app.platforms.macos.calendar import AppleStore
+from tests.core.calendar.samples import A, R, keys
 
 
 class Thing:

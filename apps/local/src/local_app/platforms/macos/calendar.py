@@ -8,18 +8,11 @@ from collections.abc import Iterable
 import EventKit
 from Foundation import NSDate, NSDateComponents
 
-from ..models import Item
+from agent.calendar.store import AccessNotGranted, StoreError
+from agent.models import Item
 
 NAME = "Study Roadmap"
 ANSWER_TIME = 120  # seconds to answer the macOS permission question
-
-
-class StoreError(Exception):
-    """Reminders or Calendar did not do what was asked."""
-
-
-class AccessNotGranted(StoreError):
-    pass
 
 
 class AppleStore:

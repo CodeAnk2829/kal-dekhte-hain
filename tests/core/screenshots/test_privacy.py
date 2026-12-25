@@ -1,8 +1,8 @@
 """All private data here is made up."""
 import pytest
 
-from agent.screenshots import privacy
-from agent.screenshots.privacy import check_image, private_reasons
+from agent.screenshots.privacy import check_image as check_with, private_reasons
+from local_app.platforms.macos.text import check_image
 from tests.helpers import picture
 
 
@@ -70,11 +70,10 @@ def test_unreadable_image_is_flagged():
     assert check_image(b"not an image") == ("", ["could not check"])
 
 
-def test_unexpected_failure_is_flagged(monkeypatch):
+def test_unexpected_failure_is_flagged():
     def broken(image):
         raise RuntimeError("boom")
-    monkeypatch.setattr(privacy, "recognise_text", broken)
-    assert check_image(b"x") == ("", ["could not check"])
+    assert check_with(b"x", broken) == ("", ["could not check"])
 
 
 @pytest.mark.parametrize("dark", [False, True])

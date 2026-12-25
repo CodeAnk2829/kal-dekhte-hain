@@ -2,11 +2,9 @@
 import subprocess
 from typing import Literal, get_args
 
+from agent.keys import MissingKey
+
 KeyName = Literal["sarvam", "tavily"]
-
-
-class MissingKey(Exception):
-    pass
 
 
 def get_key(name: KeyName) -> str:

@@ -14,18 +14,18 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from ..apple.items import make_items, within_limit
-from ..apple.journal import MAX_ITEMS, added_count, undo, write_items
-from ..apple.store import StoreError
-from ..keys import MissingKey
-from ..models import NOT_STUDY, Item, Prefs, ReadResult, Schedule, Topic
-from ..planning.planner import PlannerStopped, PlanResult, plan
-from ..planning.scheduler import build_schedule
-from ..planning.search import SearchBlocked
-from ..sarvam_api.budget import BudgetExceeded
-from ..sarvam_api.client import BadOutput, SarvamError
-from ..screenshots.folder_gate import AccessDenied, FolderGate
-from ..screenshots.reader import (READER_MODEL, Shot, batches, build_messages, group_topics, make_preview,
+from .calendar.items import make_items, within_limit
+from .calendar.journal import MAX_ITEMS, added_count, undo, write_items
+from .calendar.store import Store, StoreError
+from .keys import MissingKey
+from .models import NOT_STUDY, Item, Prefs, ReadResult, Schedule, Topic
+from .planning.planner import PlannerStopped, PlanResult, plan
+from .planning.scheduler import build_schedule
+from .planning.search import SearchBlocked
+from .sarvam_api.budget import BudgetExceeded
+from .sarvam_api.client import BadOutput, SarvamError
+from .screenshots.folder_gate import AccessDenied, FolderGate
+from .screenshots.reader import (READER_MODEL, Shot, batches, build_messages, group_topics, make_preview,
                                   prepare_image, read_together, request_options)
 
 WORKING = ("choosing", "checking", "reading", "planning")
@@ -37,13 +37,13 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Services:
-    """Everything outside this app, so tests can use stand-ins."""
+    """Everything outside the agent. Each app brings its own, and tests use stand-ins."""
     pick_folder: Callable[[], Path | None]
     check_image: Callable[[bytes], tuple[str, list[str]]]
     make_client: Callable[[], object]
     make_search: Callable[[], Callable[[str, list[str]], list[dict]]]
     link_opens: Callable[[str], bool]
-    make_store: Callable[[], object]
+    make_store: Callable[[], Store]
     runs: Path
     now: Callable[[], datetime]
 

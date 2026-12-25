@@ -15,7 +15,7 @@ from flask import Flask, abort, redirect, render_template_string, request
 from agent.models import GENRES, NOT_STUDY
 from agent.screenshots.folder_gate import AccessDenied, FolderGate
 from agent.screenshots.reader import prepare_image
-from agent.web.local import protect, serve
+from local_app.web.local import protect, serve
 from evals.reader.grader import FOLDER, Label, load_labels
 
 PAGE = """<!doctype html>
