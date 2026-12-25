@@ -16,16 +16,11 @@ root.className = "robot";
 root.innerHTML = `<div class="robot-shade"></div><canvas aria-hidden="true"></canvas>
   <button class="robot-body" type="button" aria-label="Poke Kal, the robot"></button>
   <span class="robot-loot" aria-hidden="true" hidden></span>
-  <div class="robot-talk" hidden><p></p></div>
-  <button class="robot-hide" type="button" aria-label="Hide the robot"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
+  <div class="robot-talk" hidden><p></p></div>`;
 const room = document.createElement("div"); // covers the page, so nothing sticks out past its edges
 room.className = "robot-room";
 room.append(root);
-const [shade, canvas, body, loot, talk, hide] = root.children;
-const back = document.createElement("button");
-back.className = "robot-back";
-back.type = "button";
-back.textContent = "Bring the robot back";
+const [shade, canvas, body, loot, talk] = root.children;
 
 // ---------- The 3D model ----------
 const BOX = 200; // the drawing's size in CSS pixels, before scaling
@@ -184,6 +179,7 @@ const POSES = {
   wave: { footR: [0.66, 0.62, 0.24], tilt: 0.2 },
   shy: { nod: 0.16, tilt: -0.16 },
   sleep: { lift: -0.24, nod: 0.34, tilt: 0.22 },
+  curious: { lift: -0.04, nod: 0.1, tilt: 0.24 },
   hang: { footL: [-0.3, 0.1, 0.05], footR: [0.3, 0.1, 0.05], lift: 0.16 },
 };
 const springs = {};
@@ -191,11 +187,12 @@ const spring = (name, value, stiff = 170, damp = 17) => (springs[name] = { at: v
 for (const { name } of limbs) FEET[name].forEach((v, i) => spring(name + i, v));
 spring("lift", 0); spring("nod", 0, 90, 14); spring("tilt", 0, 90, 14); spring("look", 0, 90, 14);
 spring("turn", -0.55, 120, 16); spring("swing", 0, 90, 7); spring("squash", 0, 320, 13);
+spring("lean", 0, 110, 13); spring("near", 1, 70, 12); // near: how close it stands to the visitor
 
 let pose = "ride", base = "ride", face = "open", faceUntil = 0, blinkAt = 2, asleep = false;
 const perch = { spot: null, x: 0, y: -400 };
 const pointer = { x: innerWidth / 2, y: innerHeight / 2, moved: performance.now() };
-let hop = null, drag = null, spin = 0, scale = 1, held = null, shown = false;
+let hop = null, slide = null, hiding = false, drag = null, spin = 0, scale = 1, held = null, shown = false;
 
 function setFace(name, seconds = 0) {
   face = name;
@@ -240,6 +237,12 @@ function tick(now) {
       done();
     }
   }
+  if (slide) {
+    slide.t = Math.min(1, slide.t + dt / slide.time);
+    const e = slide.steps ? slide.t : 1 - (1 - slide.t) ** 3;
+    perch.x = slide.fromX + (slide.x - slide.fromX) * e;
+    if (slide.t === 1) { const { done } = slide; slide = null; done(); }
+  }
   if (!still.matches || drag) for (const s of Object.values(springs)) {
     s.speed += ((s.to - s.at) * s.stiff - s.speed * s.damp) * dt;
     s.at += s.speed * dt;
@@ -254,7 +257,9 @@ function draw(t, now) {
 
   // Eyes and head follow the pointer, or the video while it plays
   const watching = !video.paused && perch.spot?.id === "video";
-  const headX = perch.x - scrollX, headY = perch.y - scrollY - 78 * scale;
+  const size = scale * springs.near.at;
+  root.style.setProperty("--scale", size);
+  const headX = perch.x - scrollX, headY = perch.y - scrollY - 78 * size;
   const dx = pointer.x - headX, dy = pointer.y - headY;
   const awake = !asleep && pose !== "shy" && !hop;
   springs.look.to = watching ? -0.3 : pose === "shy" ? 0.75 : awake ? THREE.MathUtils.clamp(dx / 520, -0.28, 0.6) : 0;
@@ -262,11 +267,12 @@ function draw(t, now) {
 
   const breath = Math.sin(t * (asleep ? 1.6 : 2.4)) * 0.012 * move;
   const s = springs.squash.at;
-  const bounce = move && pose === "cheer" ? Math.abs(Math.sin(t * 9)) * 0.14 : 0;
+  const pace = slide?.steps ? slide.t * slide.steps * Math.PI : 0; // tiptoeing
+  const bounce = move && pose === "cheer" ? Math.abs(Math.sin(t * 9)) * 0.14 : Math.abs(Math.sin(pace)) * 0.05;
   const lift = springs.lift.at + bounce;
   robot.position.y = -0.115; // its soles rest on the seat
   robot.scale.set(1 - s * 0.35, 1 + s, 1 - s * 0.35);
-  robot.rotation.set(0, springs.turn.at + springs.look.at * 0.2, hop && !spin ? (hop.x - hop.fromX) * -0.0004 : 0);
+  robot.rotation.set(0, springs.turn.at + springs.look.at * 0.2, springs.lean.at + (hop && !spin ? (hop.x - hop.fromX) * -0.0004 : 0));
   root.style.setProperty("--swing", `${springs.swing.at}rad`);
   head.position.y = 1.5 + lift + breath;
   head.rotation.set(springs.nod.at, springs.look.at - springs.turn.at * 0.35, springs.tilt.at + (move && pose === "giggle" ? Math.sin(t * 26) * 0.07 : 0));
@@ -280,7 +286,7 @@ function draw(t, now) {
   const seen = pose === "shy" && !hop ? "shut" : face;
   const peek = seen === "shut" && pose === "shy" && move && t % 4 > 3;
   for (const [name, parts] of Object.entries(faces)) parts.forEach((part, i) => (part.visible = peek ? name === (i ? "shut" : "open") : name === seen));
-  const wide = drag || (hop && !held) ? 1.18 : 1;
+  const wide = drag || (hop && !held) || hiding || pose === "curious" ? 1.18 : 1;
   faces.open.forEach((eye, i) => {
     eye.scale.set(wide, wide * lid, 1);
     eye.position.set((i ? EYE : -EYE) + springs.look.at * 0.05, 0.01 - springs.nod.at * 0.14, FACE);
@@ -291,6 +297,7 @@ function draw(t, now) {
     v.set(springs[name + 0].at, springs[name + 1].at + tuck + bounce * 0.5, springs[name + 2].at);
     if (move && drag) { v.x += Math.sin(t * 15 + side) * 0.05; v.z += Math.sin(t * 15) * side * 0.2; }
     if (move && pose === "wave" && side < 0) v.x += Math.sin(t * 10) * 0.12;
+    if (pace) { v.y += Math.max(0, Math.sin(pace) * side) * 0.26; v.z += Math.cos(pace) * side * 0.16; }
     foot.position.copy(v);
     foot.rotation.set(tuck * 0.5, side * -0.14, move && pose === "wave" && side < 0 ? 0.35 : 0);
     v.y += 0.16; // the ankle
@@ -300,7 +307,7 @@ function draw(t, now) {
     leg.quaternion.setFromUnitVectors(UP, top.sub(v).normalize());
   }
   root.style.transform = `translate(${perch.x}px, ${perch.y}px)`;
-  shade.style.opacity = hop || drag ? 0 : 1;
+  shade.style.opacity = hop || drag || hiding || springs.near.to > 1 ? 0 : 1;
   renderer.render(scene, camera);
 }
 
@@ -362,8 +369,17 @@ let turn = 0;
 const GONE = Symbol("replaced");
 function act(script) {
   const mine = ++turn;
+  settleDown();
   const step = async (promise) => { await promise; if (mine !== turn) throw GONE; };
   return script(step).catch((error) => { if (error !== GONE) throw error; });
+}
+/** Ends an entrance half way: no more hiding, leaning or standing close. */
+function settleDown() {
+  hiding = false;
+  slide?.done();
+  slide = null;
+  springs.lean.to = 0;
+  springs.near.to = 1;
 }
 const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
 
@@ -402,6 +418,75 @@ async function goTo(spot, at, step, how) {
   rest();
 }
 
+function glide(x, time, steps = 0) {
+  return new Promise((done) => {
+    slide = { fromX: perch.x, x, t: 0, time, steps, done };
+    wake();
+  });
+}
+
+/** The first time anyone sees it: it has been hiding past the edge of the page all along. */
+async function sneakIn(spot, at, step) {
+  const wide = document.documentElement.clientWidth, side = at.x > wide / 2 ? 1 : -1;
+  const edge = (px) => (side > 0 ? wide : 0) + side * px * scale; // px past the edge
+  perch.spot = spot;
+  hiding = true;
+  setPose("ride", "ride");
+  setFace("open");
+  Object.assign(perch, { x: edge(95), y: at.y });
+  Object.assign(springs.turn, { at: side * -0.55, to: side * -0.55 });
+  springs.lean.to = side * 0.42;
+  await step(glide(edge(30), 0.7)); // one eye round the corner
+  await step(wait(0.7));
+  await step(glide(edge(95), 0.22)); // did they see me?
+  await step(wait(0.6));
+  await step(glide(edge(4), 0.8)); // a longer look
+  springs.tilt.to = side * 0.3;
+  await step(wait(0.6));
+  say("Psst… is someone here?", 1.6);
+  await step(wait(1.4));
+  hiding = false;
+  springs.lean.to = 0;
+
+  // On to the near corner, then tiptoe along the edge
+  const box = spot.el.getBoundingClientRect();
+  const corner = spot.ledge ? at.x : side > 0 ? box.right - 40 * scale : box.left + 40 * scale;
+  await step(jump(corner, at.y, { high: 34 }));
+  setPose("ride", "ride");
+  if (Math.abs(corner - at.x) > 12) {
+    springs.turn.to = Math.sign(at.x - corner) * 0.8;
+    const far = Math.abs(corner - at.x);
+    await step(glide(at.x, 0.35 + far / 130, Math.max(2, Math.round(far / (22 * scale)))));
+  }
+  rest();
+}
+
+/** Comes right up to the visitor for a good look, then goes back up. */
+async function comeClose(spot, at, step) {
+  const box = spot.el.getBoundingClientRect();
+  const y = Math.min(box.top + box.height * 0.74, innerHeight - 30);
+  if (y < box.top + 120 * scale) return;
+  await step(wait(0.35));
+  const there = jump(box.left + box.width * 0.62 + scrollX, y + scrollY, { high: 70 });
+  springs.near.to = 2.1;
+  await step(there);
+  springs.turn.to = -0.3;
+  setPose("curious", "ride");
+  say("Ooh. A visitor!", 2.6);
+  await step(wait(1));
+  springs.tilt.to = -0.26; // the other side, too
+  await step(wait(0.9));
+  for (let knock = 0; knock < 2; knock++) { // tap, tap on the glass
+    springs.squash.speed = -4;
+    await step(wait(0.24));
+  }
+  await step(wait(0.5));
+  setFace("happy");
+  await step(wait(0.6));
+  springs.near.to = 1;
+  await goTo(spot, at, step);
+}
+
 /** Moves to a place on screen when the one it was on has scrolled away. */
 function follow() {
   if (drag || !shown || (perch.spot && inView(hop ? hop.y : perch.y))) return;
@@ -414,15 +499,20 @@ function follow() {
   drop();
   talk.hidden = true;
   act(async (step) => {
-    await goTo(found.spot, found.at, step);
     const first = !visited.has(found.spot.id);
+    if (visited.size || still.matches) await goTo(found.spot, found.at, step);
+    else {
+      visited.add("entrance");
+      await sneakIn(found.spot, found.at, step);
+      if (found.spot.id === "calendar") await comeClose(found.spot, found.at, step);
+    }
     visited.add(found.spot.id);
     if (!first) return;
     if (found.spot.id === "calendar") {
       if (stage.classList.contains("off")) return;
       setPose("wave");
       say("I’m Kal. Nice plan you’ve got there.", 3);
-      await step(wait(3.4));
+      await step(wait(2.9));
       if (!still.matches) await steal(step);
     } else if (found.spot.line) {
       await step(wait(0.35));
@@ -483,6 +573,19 @@ function weekday(session) {
 }
 function poke() {
   pointer.moved = performance.now();
+  if (hiding || springs.near.to > 1) { // caught in the middle of its entrance
+    const early = hiding;
+    return act(async (step) => {
+      const at = seat(perch.spot, words());
+      if (!at) return;
+      say(early ? "Eek! You saw me." : "Boop! Hello to you too.", 2.6, true);
+      await goTo(perch.spot, at, step);
+      visited.add(perch.spot.id);
+      setPose("wave");
+      await step(wait(2));
+      rest();
+    });
+  }
   if (held) return act((step) => giveBack(step, `Fine, fine. ${weekday(held)} it is.`, true));
   if (asleep) {
     return act(async (step) => {
@@ -546,6 +649,7 @@ async function press(step) { // it pushes “Put it off again” by itself
 let ownClick = false;
 again.addEventListener("click", () => {
   if (ownClick) { ownClick = false; return; }
+  if (hiding) return;
   if (!shown || perch.spot?.id !== "calendar") return drop();
   const off = again.textContent.startsWith("Put"); // main.js changes the label only when the posts land
   drop();
@@ -590,8 +694,8 @@ document.addEventListener("visibilitychange", () => visible() && wake());
 
 function measure() {
   scale = innerWidth < 680 ? 0.72 : 1;
-  root.style.setProperty("--scale", scale);
-  if (!shown || !perch.spot || hop || drag) return;
+  if (!shown) root.style.setProperty("--scale", scale);
+  if (!shown || !perch.spot || hop || drag || slide || hiding || springs.near.to > 1) return;
   const at = seat(perch.spot, words());
   if (at && !held) { Object.assign(perch, at); wake(); if (still.matches) draw(0, performance.now()); }
 }
@@ -600,7 +704,7 @@ addEventListener("resize", measure);
 
 // Left alone for a while, it nods off
 setInterval(() => {
-  if (!shown || still.matches || asleep || held || hop || drag || !visible() || !video.paused) return;
+  if (!shown || still.matches || asleep || hiding || held || hop || drag || !visible() || !video.paused) return;
   if (performance.now() - pointer.moved < 40000) return;
   act(async () => { asleep = true; setFace("shut"); setPose("sleep"); say("Zzz… five more minutes…", 4); });
 }, 5000);
@@ -617,6 +721,7 @@ body.addEventListener("pointermove", (event) => {
   if (!drag && Math.hypot(event.clientX - press0.x, event.clientY - press0.y) > 6) {
     drop();
     ++turn;
+    settleDown();
     hop?.done();
     hop = null;
     spin = 0;
@@ -661,13 +766,10 @@ body.addEventListener("pointerup", letGo);
 body.addEventListener("pointercancel", letGo);
 body.addEventListener("click", () => justDragged || poke());
 
-// ---------- Hiding it, and bringing it back ----------
-const remember = (value) => { try { value ? localStorage.setItem("kal-hidden", "1") : localStorage.removeItem("kal-hidden"); } catch { /* private browsing */ } };
-const wasHidden = () => { try { return localStorage.getItem("kal-hidden") === "1"; } catch { return false; } };
-
+// ---------- Arriving ----------
 function build() {
   renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio) * 1.6);
   renderer.setSize(BOX, BOX, false);
   renderer.toneMapping = THREE.NeutralToneMapping;
   camera.position.set(0, 1.6, 11.3);
@@ -676,9 +778,7 @@ function build() {
   print().then(wake);
 }
 function show() {
-  try { if (!renderer) build(); } catch { room.remove(); return; } // no WebGL: the page is fine without it
-  remember(false);
-  back.remove();
+  try { build(); } catch { room.remove(); return; } // no WebGL: the page is fine without it
   document.body.append(room);
   shown = true;
   perch.spot = null;
@@ -686,25 +786,12 @@ function show() {
   measure();
   follow();
 }
-hide.addEventListener("click", () => {
-  ++turn;
-  drop();
-  shown = false;
-  talk.hidden = true;
-  room.remove();
-  remember(true);
-  $(".close").append(back);
-  status.textContent = "Robot hidden. You can bring it back at the end of the page.";
-});
-back.addEventListener("click", () => { show(); body.focus({ preventScroll: true }); });
-
-if (wasHidden()) $(".close").append(back);
-else if (!stage.classList.contains("off")) show();
+if (!stage.classList.contains("off")) show();
 else { // wait until the saved posts have landed in the calendar
   const landing = new MutationObserver(() => {
     if (stage.classList.contains("off")) return;
     landing.disconnect();
-    setTimeout(show, 700);
+    setTimeout(show, 400);
   });
   landing.observe(stage, { attributes: true, attributeFilter: ["class"] });
 }
