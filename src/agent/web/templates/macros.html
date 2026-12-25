@@ -1,9 +1,14 @@
 {% macro token(run) %}<input type="hidden" name="run" value="{{ run.id }}">{% endmacro %}
 
+{% macro tick() %}<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.4 3.4L13 4.8"/></svg>{% endmacro %}
+
+{% macro genre(name) %}<span class="genre {{ name|tone }}">{{ name }}</span>{% endmacro %}
+
 {% macro skipped(run) %}
 {% if run.skipped %}
-<ul class="skipped">
-  {% for name, why in run.skipped %}<li>Skipped: {{ name }} <span>{{ why }}</span></li>{% endfor %}
-</ul>
+<details class="skipped">
+  <summary>{{ run.skipped|length }} skipped</summary>
+  <ul>{% for name, why in run.skipped %}<li>Skipped: {{ name }} <span>{{ why }}</span></li>{% endfor %}</ul>
+</details>
 {% endif %}
 {% endmacro %}

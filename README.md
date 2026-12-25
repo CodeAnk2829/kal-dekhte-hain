@@ -6,7 +6,7 @@ This Mac agent makes that tomorrow happen. It reads the screenshots you choose, 
 
 Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` plans the roadmap, both through the Sarvam API.
 
-![A calendar for January 2027 with study days marked by topic, above the first topic with its goal, link and sessions](docs/images/roadmap.png)
+![A calendar for January 2027 with study days marked by topic, beside the topics with their goals, links and sessions](docs/images/roadmap.png)
 
 ## How it works
 
@@ -21,11 +21,11 @@ Built for a Sarvam hackathon. `gemma4` reads the screenshots and `sarvam-105b` p
 <table>
 <tr>
 <td width="50%"><img src="docs/images/images.png" alt="The image approval page, with a bank message set apart as private and unticked"></td>
-<td width="50%"><img src="docs/images/topics.png" alt="Screenshots sorted under AI/ML, System Design, Data, Career and Not study"></td>
+<td width="50%"><img src="docs/images/topics.png" alt="Six study topics with their categories, beside the days, dates and hours for studying"></td>
 </tr>
 <tr>
 <td>A bank message is held back before anything is sent</td>
-<td>Every screenshot is shown under its category</td>
+<td>You correct the topics and choose when to study</td>
 </tr>
 </table>
 

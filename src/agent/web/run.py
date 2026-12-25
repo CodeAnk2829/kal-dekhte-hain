@@ -24,7 +24,8 @@ from ..planning.search import SearchBlocked
 from ..sarvam_api.budget import BudgetExceeded
 from ..sarvam_api.client import BadOutput, SarvamError
 from ..screenshots.folder_gate import AccessDenied, FolderGate
-from ..screenshots.reader import READER_MODEL, build_messages, group_topics, prepare_image, read_image, request_options
+from ..screenshots.reader import (READER_MODEL, build_messages, group_topics, make_preview, prepare_image, read_image,
+                                  request_options)
 
 WORKING = ("choosing", "checking", "reading", "planning")
 FAILURES_IN_A_ROW = 3  # then Sarvam is probably down, or the key is wrong
@@ -53,6 +54,7 @@ class Picture:
     reasons: list[str]  # why it looks private
     jpeg: bytes  # what would be sent
     cost: float  # at most
+    preview: bytes  # a small copy for lists
 
 
 class _Stopped(Exception):
@@ -65,6 +67,9 @@ class Run:
         self.stage = "folder"
         self.notice = ""  # one message for the next page
         self.progress = ("", 0, 0)  # what, done, total
+        self.queue: list[tuple[str, str]] = []  # id and name of each image being checked or read
+        self.searches: list[str] = []  # what the planner has looked for
+        self.searching = False
         self.pictures: dict[str, Picture] = {}
         self.ticked: set[str] = set()
         self.skipped: list[tuple[str, str]] = []  # name, why
@@ -182,6 +187,7 @@ class Run:
     def _check_images(self) -> None:
         try:
             found = self._gate.list_images()
+            self.queue = [(ref.id, ref.name) for ref in found]
             for n, ref in enumerate(found):
                 self._tell("Checking images on this Mac", n, len(found))
                 try:
@@ -194,7 +200,8 @@ class Run:
                 except (AccessDenied, ValueError) as error:
                     self.skipped.append((ref.name, str(error)))
                     continue
-                self.pictures[ref.id] = Picture(ref.id, ref.name, text, reasons, jpeg, cost)
+                self.pictures[ref.id] = Picture(ref.id, ref.name, text, reasons, jpeg, cost,
+                                                make_preview(jpeg))
         except (AccessDenied, SarvamError) as error:
             self._tell("")
             self.notice = str(error)
@@ -214,6 +221,7 @@ class Run:
 
     def _read_images(self) -> None:
         wanted = [p for p in self.pictures.values() if p.id in self.ticked]
+        self.queue = [(p.id, p.name) for p in wanted]
         in_a_row = 0
         for n, picture in enumerate(wanted):
             self._tell("Reading images with gemma4", n, len(wanted))
@@ -237,15 +245,19 @@ class Run:
 
     def _plan(self, topics: list[Topic], prefs: Prefs) -> None:
         so_far = (0, 0)
+        self.searches = []
         self._tell("Planning with sarvam-105b")
         try:
             search = self._services.make_search()
 
             def told(query: str, sites: list[str]) -> list[dict]:
-                self._tell(f"Searching the web for “{query}”", *so_far)
-                pages = search(query, sites)
                 self._tell("Planning with sarvam-105b", *so_far)
-                return pages
+                self.searches.append(query)
+                self.searching = True
+                try:
+                    return search(query, sites)
+                finally:
+                    self.searching = False
 
             def progress(done: int, total: int) -> None:
                 nonlocal so_far

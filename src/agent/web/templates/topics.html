@@ -1,74 +1,78 @@
 {% extends "base.html" %}{% import "macros.html" as m %}
 {% block title %}Check topics{% endblock %}
+{% block width %}{% if run.topics %}wide{% endif %}{% endblock %}
+{% macro sorting() %}
+<details class="sorting"{% if not run.topics or "move" in form or notice.startswith("Moved") %} open{% endif %}>
+  <summary><b>How your screenshots were sorted</b>
+    <span class="tally">{% for genre, found in sorted %}<span class="genre {{ genre|tone }}">{{ genre }} ({{ found|length }})</span>{% endfor %}</span></summary>
+  <p>If one is in the wrong place, change its category, then move it. Screenshots in Not study are left out of your roadmap.</p>
+  <ul>
+    {% for genre, found in sorted %}{% for r in found %}
+    {% set typed = form.get('category-' ~ r.image_id) %}
+    {% set chosen = typed if typed in genres else r.genre %}
+    <li>
+      <a href="/image/{{ r.image_id }}" target="_blank" rel="noopener"><img src="/thumb/{{ r.image_id }}" alt="Open {{ run.pictures[r.image_id].name }} full size" width="44" height="44"></a>
+      <span>{{ r.topic or r.summary or "No topic found" }}</span>
+      <label class="{{ genre|tone }}"><span class="hidden">Category</span> <select name="category-{{ r.image_id }}">{% for g in genres %}<option{% if g == chosen %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+    </li>
+    {% endfor %}{% endfor %}
+  </ul>
+  <button name="move" value="yes">Move screenshots</button>
+</details>
+{% endmacro %}
 {% block main %}
 <h1>{% if run.topics %}Is this what you want to study?{% else %}No study material found{% endif %}</h1>
 {% if not run.results %}
 <p>None of the images could be read. Try again, or pick other screenshots.</p>
 {{ m.skipped(run) }}
 {% else %}
-<form method="post" action="/topics">{{ m.token(run) }}
-  <section>
-    <h2>How your screenshots were sorted</h2>
-    <p>If one is in the wrong place, change its category, then move it. Screenshots in Not study are left out of your roadmap.</p>
-    <div class="shelves">
-    {% for genre, found in sorted %}
+<form method="post" action="/topics" class="counts">{{ m.token(run) }}
+  {% if run.topics %}
+  <p>Fix any title, and untick what you don't want. Only the titles, categories and summaries below go to the planner.</p>
+  <div class="split">
     <div>
-      <h3>{{ genre }} ({{ found|length }})</h3>
-      <ul class="tiles">
-        {% for r in found %}
-        {% set typed = form.get('category-' ~ r.image_id) %}
-        {% set chosen = typed if typed in genres else r.genre %}
+      <ul class="list topics">
+        {% for t in run.topics %}
         <li>
-          <a href="/image/{{ r.image_id }}" target="_blank" rel="noopener"><img src="/image/{{ r.image_id }}" alt="Open {{ run.pictures[r.image_id].name }} full size" loading="lazy"></a>
-          <p>{{ r.topic or r.summary or "No topic found" }}</p>
-          <label>Category <select name="category-{{ r.image_id }}">{% for g in genres %}<option{% if g == chosen %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+          <input type="checkbox" name="keep" value="{{ t.id }}" aria-label="Keep {{ t.title }}"{% if t.id in form.getlist("keep") %} checked{% endif %}>
+          <div class="edit">
+            <input name="title-{{ t.id }}" value="{{ form.get('title-' ~ t.id, t.title) }}" maxlength="{{ longest_title }}" aria-label="Title">
+            <p>{{ t.summary }}</p>
+            <p class="from">{{ m.genre(t.genre) }} from {{ t.image_ids|length }} screenshot{{ "" if t.image_ids|length == 1 else "s" }}</p>
+          </div>
+          <div class="sources">{% for id in t.image_ids[:3] %}<img src="/thumb/{{ id }}" alt="" width="44" height="44">{% endfor %}</div>
         </li>
         {% endfor %}
       </ul>
+      {{ sorting() }}
+      {{ m.skipped(run) }}
     </div>
-    {% endfor %}
-    </div>
-    <button name="move" value="yes">Move screenshots</button>
-  </section>
-  {% if run.topics %}
-  <h2>Your topics</h2>
-  <p>Fix any title, and untick what you don't want. Only the titles, categories and summaries below go to the planner.</p>
-  <ul class="topics">
-    {% for t in run.topics %}
-    <li>
-      <input type="checkbox" name="keep" value="{{ t.id }}" aria-label="Keep {{ t.title }}"{% if t.id in form.getlist("keep") %} checked{% endif %}>
-      <div class="edit">
-        <label>Title <input name="title-{{ t.id }}" value="{{ form.get('title-' ~ t.id, t.title) }}" maxlength="{{ longest_title }}"></label>
-        <p>{{ t.genre }}, from {{ t.image_ids|length }} screenshot{{ "" if t.image_ids|length == 1 else "s" }}</p>
-        <p>{{ t.summary }}</p>
+    <section class="when">
+      <h2>When can you study?</h2>
+      <fieldset><legend>Days</legend>
+        {% for n, name in weekdays %}<label class="weekday"><input type="checkbox" name="days" value="{{ n }}"{% if n|string in form.getlist("days") %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}
+      </fieldset>
+      <div class="fields">
+        <label>Start date <input type="date" name="start" value="{{ form.get('start', '') }}"></label>
+        <label>Deadline <input type="date" name="deadline" value="{{ form.get('deadline', '') }}"></label>
+        <label>Start time <input type="time" name="start_time" value="{{ form.get('start_time', '') }}"></label>
+        <label>Minutes in a session <input type="number" name="session_minutes" min="15" max="480" value="{{ form.get('session_minutes', '') }}"></label>
+        <label>Hours a week <input type="number" name="hours_per_week" min="0.25" max="168" step="0.25" value="{{ form.get('hours_per_week', '') }}"></label>
       </div>
-    </li>
-    {% endfor %}
-  </ul>
-  {{ m.skipped(run) }}
-  <section class="when">
-    <h2>When can you study?</h2>
-    <fieldset><legend>Days</legend>
-      {% for n, name in weekdays %}<label class="weekday{% if n == 6 %} sunday{% endif %}"><input type="checkbox" name="days" value="{{ n }}"{% if n|string in form.getlist("days") %} checked{% endif %}> {{ name }}</label>{% endfor %}
-    </fieldset>
-    <div class="fields">
-      <label>Start date <input type="date" name="start" value="{{ form.get('start', '') }}"></label>
-      <label>Deadline <input type="date" name="deadline" value="{{ form.get('deadline', '') }}"></label>
-      <label>Start time <input type="time" name="start_time" value="{{ form.get('start_time', '') }}"></label>
-      <label>Minutes in a session <input type="number" name="session_minutes" min="15" max="480" value="{{ form.get('session_minutes', '') }}"></label>
-      <label>Hours a week <input type="number" name="hours_per_week" min="0.25" max="168" step="0.25" value="{{ form.get('hours_per_week', '') }}"></label>
-    </div>
-  </section>
+    </section>
+  </div>
   <div class="decide">
+    <p><b class="ticked">of {{ run.topics|length }} topics ticked</b>This searches the web and uses Sarvam credits. A run can never pass ₹25.</p>
     <button class="main">Plan my roadmap</button>
-    <p class="small">This searches the web and uses Sarvam credits. A run can never pass ₹25.</p>
   </div>
   {% else %}
+  <p>Everything was sorted as Not study. If that's wrong for one, change its category below, then move it.</p>
+  {{ sorting() }}
   {{ m.skipped(run) }}
   {% endif %}
 </form>
 {% endif %}
 {% if not run.topics %}
-<form method="post" action="/restart">{{ m.token(run) }}<button>Start again with other screenshots</button></form>
+<form method="post" action="/restart" class="aside">{{ m.token(run) }}<button>Start again with other screenshots</button></form>
 {% endif %}
 {% endblock %}

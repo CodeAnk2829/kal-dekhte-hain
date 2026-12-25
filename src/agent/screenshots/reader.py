@@ -15,6 +15,7 @@ from ..sarvam_api.client import BadOutput
 
 READER_MODEL = "gemma4"
 LONGEST_SIDE = 1600
+PREVIEW_SIDE = 112  # shown at half this size
 MAX_TOKENS = 500
 MAX_LOCAL_TEXT = 3000
 MAX_TOPIC, MAX_SUMMARY, MAX_SOURCE = 80, 300, 200
@@ -68,6 +69,16 @@ def prepare_image(image: bytes) -> bytes:
     page.paste(upright, mask=upright.getchannel("A"))
     out = io.BytesIO()
     page.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
+def make_preview(jpeg: bytes) -> bytes:
+    """A small square from the top of the image, for lists."""
+    with Image.open(io.BytesIO(jpeg)) as image:
+        side = min(image.size)
+        small = image.crop((0, 0, side, side)).resize((PREVIEW_SIDE, PREVIEW_SIDE))
+    out = io.BytesIO()
+    small.save(out, "JPEG", quality=80)
     return out.getvalue()
 
 

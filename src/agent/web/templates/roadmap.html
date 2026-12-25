@@ -8,49 +8,55 @@
 {% else %}<p class="why">No good resource found. Search for this one yourself.</p>{% endif %}
 {% endmacro %}
 {% block title %}Your roadmap{% endblock %}
+{% block width %}{% if fits %}wide{% endif %}{% endblock %}
 {% block main %}
 <h1>{% if fits %}Your roadmap, day by day{% else %}Nothing fits before your deadline{% endif %}</h1>
-{% if months %}
-<div class="calendar">
-  {% for month in months %}
-  <table>
-    <caption>{{ month.name }}</caption>
-    <thead><tr>{% for d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") %}<th scope="col">{{ d }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for week in month.weeks %}<tr>{% for d in week %}<td>{% if d.ours %}{% if d.topic %}<b class="study">{{ d.day }}<i>Topic {{ d.topic }}</i></b>{% else %}{{ d.day }}{% endif %}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
-  </table>
-  {% endfor %}
-</div>
-{% endif %}
 <form method="post" action="/items">{{ m.token(run) }}
   {% if fits %}
-  <p>Untick anything you don't want added. Your existing calendar isn't checked, so a session can clash with something else.</p>
-  <ol class="plan">
-    {% for step in fits %}
-    <li>
-      <h2>{{ topics[step.topic_id].title }}</h2>
-      <p class="genre">{{ topics[step.topic_id].genre }}, {{ "%g"|format(step.hours) }} hours</p>
-      {{ goal(step) }}
-      <ul class="items">
-        {% for item in run.items if item.title in ("Study: " ~ topics[step.topic_id].title, "Finish: " ~ topics[step.topic_id].title) %}
-        <li><label><input type="checkbox" name="item" value="{{ item.key }}"{% if item.key in run.ticked %} checked{% endif %}>
-          <span>{% if item.kind == "event" %}Calendar event, {{ item.start|day }}, {{ item.start|clock }} to {{ item.end|clock }}{% else %}Reminder to finish, {{ item.start|day }}, {{ item.start|clock }}{% endif %}</span></label></li>
-        {% endfor %}
-      </ul>
-    </li>
-    {% endfor %}
-  </ol>
+  <p>Open a topic to see its resources, or to untick anything you don't want added. Your existing calendar isn't checked, so a session can clash with something else.</p>
+  <div class="split months-first">
+    <div class="calendar">
+      {% for month in months %}
+      <table>
+        <caption>{{ month.name }}</caption>
+        <thead><tr>{% for d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") %}<th scope="col">{{ d }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for week in month.weeks %}<tr>{% for d in week %}{% if d.ours and d.topic %}<td class="study {{ d.topic.genre|tone }}">{{ d.day }}<b title="{{ d.topic.title }}">{{ d.topic.title }}</b></td>{% else %}<td>{% if d.ours %}{{ d.day }}{% endif %}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      {% endfor %}
+    </div>
+    <ol class="list plan">
+      {% for step in fits %}
+      {% set topic = topics[step.topic_id] %}
+      {% set mine = run.items|selectattr("title", "in", ("Study: " ~ topic.title, "Finish: " ~ topic.title))|list %}
+      <li>
+        <details{% if loop.first %} open{% endif %}>
+          <summary><b>{{ topic.title }}</b>
+            <span>{{ sessions[step.topic_id][0].start|day }}{% if sessions[step.topic_id]|length > 1 %} to {{ sessions[step.topic_id][-1].start|day }}{% endif %}, {{ "%g"|format(step.hours) }} hours</span>
+            {{ m.genre(topic.genre) }}</summary>
+          {{ goal(step) }}
+          <ul class="items">
+            {% for item in mine %}
+            <li><label><input type="checkbox" name="item" value="{{ item.key }}"{% if item.key in run.ticked %} checked{% endif %}>
+              <span>{% if item.kind == "event" %}Calendar event, {{ item.start|day }}, {{ item.start|clock }} to {{ item.end|clock }}{% else %}Reminder to finish, {{ item.start|day }}, {{ item.start|clock }}{% endif %}</span></label></li>
+            {% endfor %}
+          </ul>
+        </details>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
   {% endif %}
   {% if left_out %}
-  <section class="flagged">
-    <h2>What does not fit before {{ run.form.get("deadline", "your deadline") }}</h2>
+  <section class="unfit">
+    <h2>What does not fit before {{ deadline|day }}</h2>
     <p>These won't be added. To include them, start again with a later deadline or more hours.</p>
-    <ul class="plan">{% for step in left_out %}<li><h3>{{ topics[step.topic_id].title }}, {{ "%g"|format(step.hours) }} hours</h3>{{ goal(step) }}</li>{% endfor %}</ul>
+    <ul class="unplaced">{% for step in left_out %}<li><h3>{{ topics[step.topic_id].title }}, {{ "%g"|format(step.hours) }} hours</h3>{{ goal(step) }}</li>{% endfor %}</ul>
   </section>
   {% endif %}
   {% if fits %}
   <div class="decide">
+    <p><b>Everything still ticked will be added, in closed topics too</b>They go to the “Study Roadmap” calendar and list, with the goal and links in the notes.{% if run.items|length > max_items %} At most {{ max_items }} can be added in one run, so the rest start unticked.{% endif %}</p>
     <button class="main">Add ticked items</button>
-    <p class="small">They go to the “Study Roadmap” calendar and list, with the goal and links in the notes.{% if run.items|length > max_items %} At most {{ max_items }} can be added in one run, so the rest start unticked.{% endif %}</p>
   </div>
   {% endif %}
 </form>

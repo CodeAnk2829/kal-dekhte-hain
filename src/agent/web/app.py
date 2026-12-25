@@ -3,6 +3,7 @@
     uv run kal-agent
 """
 import calendar
+import re
 import secrets
 import subprocess
 import sys
@@ -62,10 +63,21 @@ def create_app(services: Services, token: str) -> Flask:
     def show():
         return page(state["run"])
 
+    @app.get("/working")
+    def working():
+        """Progress has its own address, so that the next step opens at the top instead of where this was scrolled to."""
+        run = state["run"]
+        return page(run) if run.working else redirect("/")
+
     @app.get("/image/<image_id>")
     def image(image_id):
         found = state["run"].pictures.get(image_id)
         return (found.jpeg, {"Content-Type": "image/jpeg"}) if found else abort(404)
+
+    @app.get("/thumb/<image_id>")
+    def thumb(image_id):
+        found = state["run"].pictures.get(image_id)
+        return (found.preview, {"Content-Type": "image/jpeg"}) if found else abort(404)
 
     @app.post("/folder")
     def folder():
@@ -126,11 +138,18 @@ def create_app(services: Services, token: str) -> Flask:
     def clock(when):
         return f"{when:%-I:%M %p}".lower()
 
+    @app.template_filter("tone")
+    def tone(genre):
+        """The colour class for a category."""
+        return "tone-" + re.sub(r"[^a-z]+", "-", genre.lower())
+
     return app
 
 
 def _details(run: Run, stage: str, services: Services) -> dict:
     """What only one page needs."""
+    if stage in ("checking", "reading"):
+        return {"rows": _rows(run, stage)}
     if stage == "folder":
         return {"tomorrow": services.now() + timedelta(days=1), "undoable": last_added(services.runs)[1]}
     if stage == "images":
@@ -150,17 +169,37 @@ def _details(run: Run, stage: str, services: Services) -> dict:
         fits = [step for step in run.roadmap.steps if step.topic_id in sessions]
         return {"topics": titles, "sessions": sessions, "fits": fits,
                 "left_out": [step for step in run.roadmap.steps if step.topic_id not in sessions],
-                "months": _months(run.schedule.sessions, [step.topic_id for step in fits]),
-                "max_items": MAX_ITEMS}
+                "months": _months(run.schedule.sessions, titles),
+                "max_items": MAX_ITEMS, "deadline": date.fromisoformat(run.form["deadline"])}
+    if stage == "done":
+        added = [item for item in run.items if item.key in run.ticked]
+        return {"first": min((item for item in added if item.kind == "event"), key=lambda i: i.start, default=None),
+                "events": sum(item.kind == "event" for item in added),
+                "reminders": sum(item.kind == "reminder" for item in added)}
     return {}
 
 
-def _months(sessions, order: list[str]) -> list[dict]:
+def _rows(run: Run, stage: str) -> list[dict]:
+    """Each image being checked or read, and how far it has got."""
+    position = run.progress[1]
+    doing, finished = ("Checking", "Checked") if stage == "checking" else ("Reading", "Read")
+    read = {result.image_id: result for result in list(run.results)}
+    kept = read if stage == "reading" else dict(run.pictures)
+    rows = []
+    for n, (image_id, name) in enumerate(run.queue):
+        state = doing if n == position else "Waiting" if n > position else finished if image_id in kept else "Skipped"
+        result = read.get(image_id)
+        rows.append({"id": image_id, "state": state, "now": n == position, "shown": image_id in run.pictures,
+                     "title": (result.topic or result.summary) if result else name,
+                     "genre": result.genre if result else ""})
+    return rows
+
+
+def _months(sessions, topics: dict[str, Topic]) -> list[dict]:
     """Calendar pages from the first session to the last."""
     if not sessions:
         return []
-    number = {topic_id: n for n, topic_id in enumerate(order, 1)}
-    on = {session.start.date(): number[session.topic_id] for session in sessions}
+    on = {session.start.date(): topics[session.topic_id] for session in sessions}
     first, last = min(on), max(on)
     months, month = [], first.replace(day=1)
     while month <= last:

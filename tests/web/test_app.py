@@ -276,7 +276,7 @@ def test_no_or_unknown_items_adds_nothing(app_run, keys):
 def test_topic_that_does_not_fit_is_listed(app_run):
     app_run.client.hours = 40
     page = app_run.go_to_roadmap()
-    assert "does not fit" in page and app_run.boxes("item") == {}
+    assert "does not fit before Sun 31 Jan" in page and app_run.boxes("item") == {}
 
 
 def test_only_60_items_start_ticked(app_run):
@@ -411,3 +411,81 @@ def test_unexpected_problem_has_a_message(app_run):
 def test_spending_is_always_shown(app_run):
     assert "₹0.02" in app_run.go_to_topics() and re.search(r"₹12\.00", app_run.page)
     assert set(IMAGES) >= {"study.png"}
+
+
+# What each page shows
+
+def test_each_image_shows_its_own_progress(app_run):
+    """One is read, one is being read, one waits."""
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    app_run.approve(["joke.png", "sql.png", "study.png"])  # read in the folder's order
+    names = app_run.client.read
+    states = [re.findall(r'class="state[^"]*">([^<]+)<', page) for page in seen]
+    assert states == [["Reading", "Waiting", "Waiting"], ["Read", "Reading", "Waiting"], ["Read", "Read", "Reading"]]
+    topic = {"study.png": "Consistent hashing", "sql.png": "Window functions", "joke.png": "A joke."}
+    assert topic[names[0]] in seen[1] and topic[names[1]] not in seen[1]
+
+
+def test_unreadable_image_is_not_shown_as_read(app_run):
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    app_run.approve(["broken.png", "joke.png", "sql.png", "study.png"])
+    after = seen[app_run.client.read.index("broken.png") + 1]
+    assert ">Skipped<" in after
+
+
+def test_searches_are_listed_while_planning(app_run):
+    app_run.go_to_topics()
+    seen = []
+    real = app_run._search
+    app_run._search = lambda query, sites: seen.append(app_run.browser.get("/").text) or real(query, sites)
+    app_run.services.make_search = lambda: app_run._search
+    app_run.send("/topics", **app_run.topic_form())
+    assert app_run.queries and app_run.queries[0] in seen[0] and 'class="state now">Searching<' in seen[0]
+
+
+def test_small_previews_are_small_and_private(app_run):
+    app_run.pick_folder()
+    small = app_run.browser.get(f"/thumb/{app_run.image_id('study.png')}")
+    assert small.status_code == 200 and small.headers["Content-Type"] == "image/jpeg" and len(small.data) < 20_000
+    assert app_run.browser.get("/thumb/unknown").status_code == 404
+    assert app_run.app.test_client().get(f"/thumb/{app_run.image_id('study.png')}").status_code == 403
+
+
+def test_calendar_names_the_topic_on_each_day(app_run):
+    page = app_run.go_to_roadmap()
+    days = re.findall(r'<td class="study tone-system-design">.*?</td>', page, re.S)
+    assert len(days) == 2 and all("Consistent hashing" in day for day in days)
+
+
+def test_done_page_names_the_first_session_added(app_run):
+    app_run.go_to_roadmap()
+    events = [i for i in app_run.app.current_run().items if i.kind == "event"]
+    page = app_run.add_items([events[1].key])
+    assert "Wed 6 Jan" in page and "Mon 4 Jan" not in page
+
+
+def test_done_page_without_sessions(app_run):
+    app_run.go_to_roadmap()
+    reminder = next(i for i in app_run.app.current_run().items if i.kind == "reminder")
+    page = app_run.add_items([reminder.key])
+    assert "Added 1 item" in page and "First session" not in page
+
+
+def test_roadmap_says_closed_topics_are_added_too(app_run):
+    """The page can't count boxes in closed topics, so it must not show a number."""
+    page = app_run.go_to_roadmap()
+    assert "in closed topics too" in page and 'class="ticked"' not in page
+
+
+def test_progress_page_hands_over_to_the_next_step(app_run):
+    app_run.pick_folder()
+    seen = []
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/working"))
+    app_run.approve(["study.png"])
+    assert seen[0].status_code == 200 and "url=/working" in seen[0].text
+    after = app_run.browser.get("/working")
+    assert after.status_code == 302 and after.headers["Location"] == "/"
