@@ -74,3 +74,15 @@ def test_shows_the_picture_and_never_a_guess(page):
 def test_empty_folder_has_a_message(tmp_path):
     client = create_app(tmp_path, "secret", random.Random(1)).test_client()
     assert "No images yet" in client.get("/?token=secret", follow_redirects=True).text
+
+
+def test_second_look_goes_through_every_screenshot_in_order(page):
+    total = 0
+    while page.get(f"/show/{total}").status_code == 200:
+        page.post(f"/mark/{total}", data={"genre": "Data"})
+        total += 1
+    assert total > 1
+    for n in range(total):
+        after = page.post(f"/mark/{n}", data={"genre": "AI/ML"}).location
+        assert after == (f"/show/{n + 1}" if n + 1 < total else "/")
+    assert f"All {total} marked" in page.get("/").text

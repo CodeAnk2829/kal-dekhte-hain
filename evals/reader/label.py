@@ -41,15 +41,16 @@ PAGE = """<!doctype html>
 {% elif index is none %}
   <h1>All {{ total }} marked</h1>
   <p>Your answers are saved. You can close this page and press Control-C in Terminal.</p>
-  <p><a href="/show/0">Look through them again</a></p>
+  <p><a href="/show/0">Look through them again</a>, from the first to the last</p>
 {% else %}
   <header>
     <span>Screenshot {{ index + 1 }} of {{ total }} · {{ done }} marked</span>
     <nav>
       {% if index %}<a href="/show/{{ index - 1 }}">Back</a>{% endif %}
-      {% if index + 1 < total %}<a href="/show/{{ index + 1 }}">Skip</a>{% endif %}
+      {% if index + 1 < total %}<a href="/show/{{ index + 1 }}">Next</a>{% endif %}
     </nav>
   </header>
+  {% if chosen %}<p>Your mark: <b>{{ chosen }}</b>. If it's right, click Next.</p>{% endif %}
   <h1>Would you want this in your study plan? Pick its subject, or {{ not_study }}.</h1>
   <form method="post" action="/mark/{{ index }}">
     {% for genre in genres %}
@@ -121,7 +122,7 @@ def create_app(folder: Path, token: str, rng: random.Random) -> Flask:
             abort(400)
         labels[names[index]] = Label(names[index], genre, splits[names[index]])
         save_labels(path, list(labels.values()))
-        return redirect("/")
+        return redirect(f"/show/{index + 1}" if index + 1 < len(names) else "/")
 
     return app
 
