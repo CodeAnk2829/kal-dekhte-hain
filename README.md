@@ -2,7 +2,7 @@
 
 Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure that *kal* actually comes: it reads the screenshots you choose, groups what you meant to study, and turns it into a dated roadmap in Reminders and Calendar.
 
-**Status:** the folder limit, privacy check, Sarvam client, screenshot reader, scheduler, web search, planner, and Reminders and Calendar parts are built. The reader and planner have not been tested with the real models yet, and adding items has only been tested with stand-ins. The approval pages are not built yet.
+**Status:** the folder limit, privacy check, Sarvam client, screenshot reader, scheduler, web search, planner, Reminders and Calendar, and approval pages are built, and the app starts. The reader and planner have not been tested with the real models yet, and adding items has only been tested with stand-ins.
 
 - [Design](docs/2026-12-25-kal-dekhte-hain-design.md)
 - [Build plan](docs/2026-12-25-kal-dekhte-hain-plan.md)
@@ -15,6 +15,7 @@ Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure th
 | `src/agent/sarvam_api/` | Talks to Sarvam and enforces the spending limits |
 | `src/agent/planning/` | Searches the web, checks links, plans the roadmap, sets the dates |
 | `src/agent/apple/` | Adds approved items to Reminders and Calendar, and undoes them |
+| `src/agent/web/` | The pages where you approve each step, shown only on your Mac |
 | `evals/` | Measures how good the reader and planner are |
 | `tests/` | Checks the code, with no network and no credits |
 | `docs/` | Design and build plan |
@@ -41,6 +42,24 @@ Needs macOS and [uv](https://docs.astral.sh/uv/).
    ```bash
    uv run pytest
    ```
+
+## Run it
+
+From this folder, in the Terminal app:
+
+```bash
+uv run kal-agent
+```
+
+Your browser opens. Nothing moves to the next step without you:
+
+1. **Folder:** pick a folder. Only images directly inside it are opened, up to the 50 newest.
+2. **Images:** untick anything private. Images that look private start unticked. The ticked ones are sent to Sarvam, using credits.
+3. **Topics:** fix titles and genres, and say when you can study.
+4. **Roadmap:** check the dates and links, and untick anything you don't want.
+5. **Done:** see what was added to Reminders and Calendar, or undo it.
+
+Stop ends the run and its access to the folder at any point. A run can spend at most ₹25, before GST. Press Control-C in the Terminal to close the app.
 
 ## Platform checks, 25 December 2026
 

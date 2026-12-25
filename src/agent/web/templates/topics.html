@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block title %}Check topics{% endblock %}
+{% block main %}
+{% if not run.topics %}
+<h1>No study material found</h1>
+<p>Nothing in the images you sent looked like something to study. Try other screenshots.</p>
+{{ m.skipped(run) }}
+<form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start again</button></form>
+{% else %}
+<h1>Is this what you want to study?</h1>
+<p>Fix any title or genre, and untick what you don't want. Only the titles, genres and summaries below go to the planner.</p>
+<form method="post" action="/topics">{{ m.token(run) }}
+  <ul class="topics">
+    {% for t in run.topics %}
+    <li>
+      <input type="checkbox" name="keep" value="{{ t.id }}" aria-label="Keep {{ t.title }}"{% if t.id in form.getlist("keep") %} checked{% endif %}>
+      <div class="edit">
+        <label>Title <input name="title-{{ t.id }}" value="{{ form.get('title-' ~ t.id, t.title) }}" maxlength="{{ longest_title }}"></label>
+        <label>Genre <select name="genre-{{ t.id }}">
+          {% for g in genres %}<option{% if g == form.get('genre-' ~ t.id, t.genre) %} selected{% endif %}>{{ g }}</option>{% endfor %}
+        </select></label>
+        <p>{{ t.summary }}</p>
+      </div>
+      <div class="from">
+        {% for id in t.image_ids if id in run.pictures %}<a href="/image/{{ id }}" target="_blank" rel="noopener"><img src="/image/{{ id }}" alt="Open {{ run.pictures[id].name }} full size"></a>{% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {{ m.skipped(run) }}
+  <section class="when">
+    <h2>When can you study?</h2>
+    <fieldset><legend>Days</legend>
+      {% for n, name in weekdays %}<label class="weekday{% if n == 6 %} sunday{% endif %}"><input type="checkbox" name="days" value="{{ n }}"{% if n|string in form.getlist("days") %} checked{% endif %}> {{ name }}</label>{% endfor %}
+    </fieldset>
+    <div class="fields">
+      <label>Start date <input type="date" name="start" value="{{ form.get('start', '') }}"></label>
+      <label>Deadline <input type="date" name="deadline" value="{{ form.get('deadline', '') }}"></label>
+      <label>Start time <input type="time" name="start_time" value="{{ form.get('start_time', '') }}"></label>
+      <label>Minutes in a session <input type="number" name="session_minutes" min="15" max="480" value="{{ form.get('session_minutes', '') }}"></label>
+      <label>Hours a week <input type="number" name="hours_per_week" min="0.25" max="168" step="0.25" value="{{ form.get('hours_per_week', '') }}"></label>
+    </div>
+  </section>
+  <div class="decide">
+    <button class="main">Plan my roadmap</button>
+    <p class="small">This searches the web and uses Sarvam credits. A run can never pass ₹25.</p>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

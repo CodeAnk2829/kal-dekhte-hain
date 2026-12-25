@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Working{% endblock %}
+{% block main %}
+{% set what, done, total = run.progress %}
+<div class="working">
+  <h1>{{ what or ("Pick a folder in the window that opened" if stage == "choosing" else "Getting ready") }}</h1>
+  {% if total %}
+  <progress value="{{ done }}" max="{{ total }}"></progress>
+  <p>{{ done }} of {{ total }} done</p>
+  {% endif %}
+  {% if stage == "checking" %}<p>These checks happen on this Mac. The first image can take half a minute.</p>
+  {% elif stage == "reading" %}<p>Only the images you ticked are being sent.</p>
+  {% elif stage == "planning" %}<p>This can take a few minutes. Only your topics are sent, never your images.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,335 @@
+import json
+import re
+import threading
+
+import pytest
+
+from agent.apple.store import AccessNotGranted, StoreError
+from agent.planning.search import SearchBlocked
+from agent.sarvam_api.budget import BudgetExceeded
+from agent.sarvam_api.client import SarvamError
+from tests.web.fakes import FOUND, IMAGES, STUDY, AppRun
+
+
+@pytest.fixture
+def app_run(tmp_path):
+    return AppRun(tmp_path)
+
+
+# Who can use the page
+
+def test_needs_token_and_local_host(app_run):
+    stranger = app_run.app.test_client()
+    for path in ("/", "/images", "/image/x", "/static/style.css", "/?token=wrong"):
+        assert stranger.get(path).status_code == 403
+    assert stranger.post("/folder").status_code == 403
+    # with the right token, so only the address can be the reason
+    assert stranger.get("/?token=secret", headers={"Host": "evil.example"}).status_code == 403
+    assert stranger.get("/?token=secret").status_code == 302
+
+
+def test_another_website_cannot_send_forms(app_run):
+    reply = app_run.browser.post("/folder", headers={"Origin": "http://localhost:9999"})
+    assert reply.status_code == 403
+    assert app_run.browser.get("/").headers["Content-Security-Policy"].startswith("default-src 'none'")
+
+
+def test_form_from_an_older_run_does_nothing(app_run):
+    app_run.pick_folder()
+    app_run.browser.post("/images", data={"run": "old", "image": [app_run.image_id("study.png")], "confirmed": "yes"})
+    assert "out of date" in app_run.page and app_run.client.read == []
+
+
+# Folder and images
+
+def test_nothing_sent_before_approval(app_run):
+    app_run.pick_folder()
+    assert app_run.client.read == []
+
+
+def test_flagged_images_start_unticked(app_run):
+    page = app_run.pick_folder()
+    assert app_run.ticked("private.png") is False and app_run.ticked("study.png") is True
+    assert "one-time code" in page
+
+
+def test_only_ticked_images_are_sent(app_run):
+    app_run.go_to_topics(["study.png"])
+    assert app_run.client.read == ["study.png"]
+
+
+def test_flagged_image_can_still_be_chosen(app_run):
+    app_run.go_to_topics(["private.png"])
+    assert app_run.client.read == ["private.png"]
+
+
+def test_sending_needs_retention_confirmation(app_run):
+    app_run.pick_folder()
+    page = app_run.approve(["study.png"], confirmed=False)
+    assert app_run.client.read == [] and "Confirm" in page
+    assert app_run.ticked("study.png") and not app_run.ticked("sql.png")  # the choice is kept
+
+
+@pytest.mark.parametrize("images", [[], ["made-up"]])
+def test_nothing_or_unknown_ticked(app_run, images):
+    app_run.pick_folder()
+    app_run.send("/images", image=images, confirmed="yes")
+    assert app_run.client.read == []
+
+
+def test_empty_folder_and_cancelled_picker(app_run, tmp_path):
+    app_run.picked = tmp_path / "empty"
+    app_run.picked.mkdir()
+    assert "No images found" in app_run.pick_folder()
+    app_run.picked = None
+    assert "No folder was picked" in app_run.pick_folder()
+    app_run.picked = app_run.folder
+    assert len(app_run.pick_folder()) and app_run.boxes("image")
+
+
+def test_shows_the_picture_and_the_highest_cost(app_run):
+    page = app_run.pick_folder()
+    assert "₹0.50" in page
+    reply = app_run.browser.get(f"/image/{app_run.image_id('study.png')}")
+    assert reply.mimetype == "image/jpeg" and app_run.browser.get("/image/made-up").status_code == 404
+
+
+def test_image_changed_after_approval_page_is_not_sent(app_run):
+    app_run.pick_folder()
+    wanted = app_run.image_id("study.png")
+    (app_run.folder / "study.png").write_bytes((app_run.folder / "private.png").read_bytes())
+    page = app_run.send("/images", image=[wanted], confirmed="yes")
+    assert app_run.client.read == [] and "Skipped: study.png" in page
+
+
+def test_no_study_material(app_run):
+    assert "No study material found" in app_run.go_to_topics(["joke.png"])
+
+
+def test_one_failed_image_does_not_stop_the_run(app_run):
+    page = app_run.go_to_topics(["broken.png", "study.png"])
+    assert "Skipped: broken.png" in page and "Consistent hashing" in page
+
+
+def test_stops_early_when_sarvam_keeps_failing(tmp_path):
+    names = {f"{n}.png": SarvamError("bad key") for n in range(8)}
+    app_run = AppRun(tmp_path, names)
+    assert "bad key" in app_run.go_to_topics(names) and len(app_run.client.read) == 3
+
+
+def test_spending_limit_keeps_what_was_read(tmp_path):
+    app_run = AppRun(tmp_path, {"a.png": STUDY, "b.png": BudgetExceeded("run limit reached"), "c.png": STUDY})
+    page = app_run.go_to_topics(["a.png", "b.png", "c.png"])
+    assert "run limit reached" in page and len(app_run.client.read) <= 3
+
+
+def test_folder_access_ends_after_reading(app_run):
+    app_run.go_to_topics()
+    assert app_run.app.current_run().has_folder_access is False
+
+
+# Topics
+
+def test_planner_gets_the_corrected_topics_only(app_run):
+    app_run.go_to_topics(["study.png", "sql.png"])
+    app_run.send("/topics", **app_run.topic_form(**{"title-t1": "Hash rings"}))
+    asked = json.loads(app_run.client.planner_requests[0][1]["content"])["topics"]
+    assert [t["title"] for t in asked] == ["Hash rings"]
+    sent = json.dumps(app_run.client.planner_requests)
+    assert "study.png" not in sent and "Asha" not in sent
+
+
+@pytest.mark.parametrize("changes,words", [
+    ({"keep": []}, "at least one topic"), ({"title-t1": " "}, "needs a title"), ({"genre-t1": "Cooking"}, "genre"),
+    ({"days": []}, "study day"), ({"deadline": "2027-01-01"}, "deadline"), ({"deadline": "soon"}, "date"),
+    ({"hours_per_week": "lots"}, "number"), ({"start_time": ""}, "time"), ({"days": ["9"]}, "study day"),
+    ({"start": "2026-01-01", "deadline": "2026-02-01"}, "passed")])
+def test_mistakes_in_the_form_are_explained_and_kept(app_run, changes, words):
+    app_run.go_to_topics()
+    form = app_run.topic_form(**{"title-t1": "My title"}) | changes
+    page = app_run.send("/topics", **form)
+    assert words in page and app_run.client.planner_requests == []
+    assert form["title-t1"].strip() in page
+
+
+def test_two_topics_need_different_titles(app_run):
+    app_run.go_to_topics(["study.png", "sql.png"])
+    form = app_run.topic_form(keep=["t1", "t2"], **{"title-t2": "consistent hashing", "genre-t2": "Data"})
+    assert "different title" in app_run.send("/topics", **form) and app_run.client.planner_requests == []
+
+
+@pytest.mark.parametrize("error", [SarvamError("model busy"), BudgetExceeded("limit"), SearchBlocked("no searches")])
+def test_planner_problem_goes_back_to_topics(app_run, error):
+    app_run.go_to_topics()
+    app_run.client.planner_error = error
+    assert str(error) in app_run.send("/topics", **app_run.topic_form())
+    app_run.client.planner_error = None
+    assert "Explain Consistent hashing." in app_run.send("/topics", **app_run.topic_form())
+
+
+# Roadmap and items
+
+def test_roadmap_shows_goal_links_and_dates(app_run):
+    page = app_run.go_to_roadmap()
+    for text in ("Explain Consistent hashing.", FOUND, "Found page", "January 2027", "Mon 4 Jan"):
+        assert text in page
+    assert 'rel="noopener noreferrer"' in page and "clash" in page
+
+
+def test_nothing_written_before_item_approval(app_run):
+    app_run.go_to_roadmap()
+    assert app_run.store.items == {} and all(app_run.boxes("item").values())
+
+
+def test_only_ticked_items_are_added(app_run):
+    app_run.go_to_roadmap()
+    key = list(app_run.boxes("item"))[0]
+    assert "Added 1" in app_run.add_items([key])
+    assert list(app_run.store.items) == [key]
+
+
+@pytest.mark.parametrize("keys", [[], ["made-up"]])
+def test_no_or_unknown_items_adds_nothing(app_run, keys):
+    app_run.go_to_roadmap()
+    app_run.add_items(keys)
+    assert app_run.store.items == {}
+
+
+def test_topic_that_does_not_fit_is_listed(app_run):
+    app_run.client.hours = 40
+    page = app_run.go_to_roadmap()
+    assert "does not fit" in page and app_run.boxes("item") == {}
+
+
+def test_only_60_items_start_ticked(app_run):
+    app_run.client.hours = 40
+    app_run.go_to_roadmap(deadline="2028-01-01", session_minutes="30", hours_per_week="1.5")
+    boxes = app_run.boxes("item")
+    assert len(boxes) == 81 and sum(boxes.values()) == 60
+    assert "60" in app_run.add_items() and app_run.store.items == {}
+
+
+def test_no_calendar_access_keeps_the_roadmap_on_screen(app_run):
+    app_run.go_to_roadmap()
+    app_run.store.error = AccessNotGranted("Turn on access")
+    page = app_run.add_items()
+    assert "Turn on access" in page and "Explain Consistent hashing." in page
+    app_run.store.error = None
+    assert "Added 3" in app_run.add_items()
+
+
+def test_undo(app_run):
+    app_run.go_to_roadmap()
+    app_run.add_items()
+    assert len(app_run.store.items) == 3
+    assert "Removed 3" in app_run.send("/undo") and app_run.store.items == {}
+
+
+def test_half_added_items_can_be_undone(app_run):
+    app_run.go_to_roadmap()
+    create, made = app_run.store.create, []
+
+    def failing(item):
+        if made:
+            raise StoreError("disk full")
+        made.append(1)
+        return create(item)
+    app_run.store.create = failing
+    assert "disk full" in app_run.add_items() and len(app_run.store.items) == 1
+    app_run.send("/undo")
+    assert app_run.store.items == {}
+
+
+def test_undo_after_closing_the_app(app_run, tmp_path):
+    app_run.go_to_roadmap()
+    app_run.add_items()
+    later = AppRun(tmp_path)
+    later.store = app_run.store
+    assert "Undo" in later.page
+    assert "Removed 3" in later.send("/undo") and app_run.store.items == {}
+
+
+def test_start_again(app_run):
+    app_run.go_to_roadmap()
+    app_run.add_items()
+    app_run.send("/restart")
+    app_run.pick_folder()
+    assert app_run.boxes("image") and len(app_run.store.items) == 3
+
+
+# Stop
+
+def test_stop_while_reading(app_run):
+    started, go_on = threading.Event(), threading.Event()
+    app_run.client.before_reply = lambda: (started.set(), go_on.wait(5))
+    app_run.pick_folder()
+    run_id = app_run.app.current_run().id
+    ids = [app_run.image_id(name) for name in ("study.png", "sql.png", "joke.png")]
+    app_run.browser.post("/images", data={"run": run_id, "confirmed": "yes", "image": ids})
+    started.wait(5)
+    working = app_run.browser.get("/").text
+    assert "Stop" in working and 'http-equiv="refresh"' in working
+    app_run.browser.post("/stop", data={"run": run_id})
+    assert app_run.app.current_run().has_folder_access is False
+    go_on.set()
+    assert "Stopped" in app_run.page
+    app_run.app.current_run().wait()
+    assert len(app_run.client.read) == 1 and "Stopped" in app_run.page
+
+
+def test_stop_while_planning(app_run):
+    app_run.go_to_topics()
+    started, go_on = threading.Event(), threading.Event()
+    app_run.client.before_reply = lambda: (started.set(), go_on.wait(5))
+    run = app_run.app.current_run()
+    app_run.browser.post("/topics", data={"run": run.id, **app_run.topic_form()})
+    started.wait(5)
+    app_run.browser.post("/stop", data={"run": run.id})
+    go_on.set()
+    run.wait()
+    assert "Stopped" in app_run.page and len(app_run.client.planner_requests) == 1 and app_run.queries == []
+
+
+def test_stop_at_each_approval(app_run):
+    app_run.pick_folder()
+    assert "Stopped" in app_run.send("/stop")
+    app_run.approve(["study.png"])
+    assert app_run.client.read == []
+
+
+# Text from outside
+
+def test_text_from_images_and_pages_cannot_run(tmp_path):
+    bad = "<script>alert(1)</script>"
+    app_run = AppRun(tmp_path, {"study.png": {**STUDY, "topic": bad, "summary": bad}})
+    app_run._search = None
+    app_run.services.make_search = lambda: lambda q: [{"title": bad, "url": FOUND, "content": bad}]
+    pages = app_run.go_to_topics() + app_run.send("/topics", **app_run.topic_form(**{"title-t1": bad}))
+    assert "<script" not in pages and "&lt;script&gt;" in pages
+
+
+def test_page_made_while_work_finishes_still_refreshes(app_run):
+    """The stage changes halfway through making the page."""
+    run = app_run.app.current_run()
+    run.stage = "planning"
+
+    class Changing(tuple):
+        def __iter__(self):
+            run.stage = "stopped"
+            return super().__iter__()
+    run.progress = Changing(("Planning", 0, 0))
+    assert 'http-equiv="refresh"' in app_run.browser.get("/").text
+    assert "Stopped" in app_run.page
+
+
+def test_unexpected_problem_has_a_message(app_run):
+    def broken(data):
+        raise RuntimeError("SECRET DETAIL")
+    app_run.services.check_image = broken
+    page = app_run.pick_folder()
+    assert "went wrong" in page and "SECRET DETAIL" not in page
+
+
+def test_spending_is_always_shown(app_run):
+    assert "₹0.02" in app_run.go_to_topics() and re.search(r"₹12\.00", app_run.page)
+    assert set(IMAGES) >= {"study.png"}

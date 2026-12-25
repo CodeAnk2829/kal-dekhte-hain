@@ -59,6 +59,10 @@ def undo(store, journal: Path) -> int:
         return removed
 
 
+def added_count(journal: Path) -> int:
+    return len(_load(journal))
+
+
 def _load(journal: Path) -> list[dict]:
     try:
         entries = json.loads(journal.read_text())

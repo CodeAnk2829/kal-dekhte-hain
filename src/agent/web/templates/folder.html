@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block title %}Pick a folder{% endblock %}
+{% block main %}
+<div class="opening">
+  <div class="leaf" aria-hidden="true">
+    <p>{{ tomorrow.strftime("%B %Y") }}</p>
+    <strong>{{ tomorrow.day }}</strong>
+    <p><span lang="hi">कल</span> {{ tomorrow.strftime("%A") }}</p>
+  </div>
+  <div>
+    <h1>Tomorrow starts with what you already saved</h1>
+    <p>Pick a folder of screenshots. You choose which ones are read, fix the topics, and approve every reminder and calendar event before it's added.</p>
+    <form method="post" action="/folder">{{ m.token(run) }}<button class="main">Pick a folder</button></form>
+    <p class="small">Only images directly inside that folder are opened, up to the 50 newest. Nothing leaves this Mac until you approve it.</p>
+    {% if undoable %}
+    <form method="post" action="/undo" class="aside">{{ m.token(run) }}
+      <p>Your last roadmap added {{ undoable }} item{{ "" if undoable == 1 else "s" }} to Reminders and Calendar.</p>
+      <button>Undo last roadmap</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

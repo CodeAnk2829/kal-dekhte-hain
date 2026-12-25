@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% macro tile(p) %}
+<li>
+  <a href="/image/{{ p.id }}" target="_blank" rel="noopener"><img src="/image/{{ p.id }}" alt="Open {{ p.name }} full size" loading="lazy"></a>
+  <label><input type="checkbox" name="image" value="{{ p.id }}"{% if p.id in run.ticked %} checked{% endif %}> <span>{{ p.name }}</span></label>
+  {% if p.reasons %}<p class="why">Found: {{ p.reasons|join(", ") }}</p>{% endif %}
+</li>
+{% endmacro %}
+{% block title %}Choose images{% endblock %}
+{% block main %}
+<h1>Which images can be sent to Sarvam?</h1>
+<p>Untick anything private. The check on this Mac can miss things, and it can't recognise private chats, so look through them yourself.</p>
+<form method="post" action="/images">{{ m.token(run) }}
+  {% if flagged %}
+  <section class="flagged">
+    <h2>These look private</h2>
+    <p>They stay on this Mac unless you tick them.</p>
+    <ul class="tiles">{% for p in flagged %}{{ tile(p) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if plain %}
+  <section>
+    <h2>Nothing private found</h2>
+    <ul class="tiles">{% for p in plain %}{{ tile(p) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {{ m.skipped(run) }}
+  <div class="decide">
+    <label><input type="checkbox" name="confirmed" value="yes"> In my Sarvam account, retention is set to “No retention” and training use is off</label>
+    <button class="main">Send ticked images</button>
+    <p class="small">All {{ run.pictures|length }} would cost at most ₹{{ "%.2f"|format(most) }} before GST. Fewer cost less.</p>
+  </div>
+</form>
+{% endblock %}

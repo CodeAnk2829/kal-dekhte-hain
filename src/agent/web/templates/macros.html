@@ -1,0 +1,9 @@
+{% macro token(run) %}<input type="hidden" name="run" value="{{ run.id }}">{% endmacro %}
+
+{% macro skipped(run) %}
+{% if run.skipped %}
+<ul class="skipped">
+  {% for name, why in run.skipped %}<li>Skipped: {{ name }} <span>{{ why }}</span></li>{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}

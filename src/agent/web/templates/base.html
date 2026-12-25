@@ -1,0 +1,30 @@
+{% import "macros.html" as m %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+{% if working %}<meta http-equiv="refresh" content="1">{% endif %}
+<title>{% block title %}{% endblock %} – Kal Dekhte Hain</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar">
+  <p class="name"><span lang="hi">कल देखते हैं</span> Kal Dekhte Hain</p>
+  <ol class="steps" aria-label="Steps">
+    {% for key, label in steps.items() %}<li{% if key == step %} aria-current="step"{% endif %}>{{ label }}</li>{% endfor %}
+  </ol>
+  <p class="spent{% if spent.warning or spent.problem %} warn{% endif %}">
+    {% if spent.problem %}{{ spent.problem }}{% else %}
+    This run ₹{{ "%.2f"|format(spent.run) }}<br>All runs ₹{{ "%.2f"|format(spent.total) }} of ₹{{ "%g"|format(spent.cap) }}{% endif %}
+  </p>
+  {% if stage not in ("folder", "done", "stopped") %}
+  <form method="post" action="/stop">{{ m.token(run) }}<button class="stop">Stop</button></form>
+  {% endif %}
+</header>
+<main>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

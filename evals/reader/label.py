@@ -5,19 +5,17 @@
 Nothing leaves this Mac, and no model has seen the images when you mark them.
 """
 import csv
-import logging
 import os
 import random
 import secrets
-import webbrowser
 from pathlib import Path
 
 from flask import Flask, abort, redirect, render_template_string, request
-from werkzeug.serving import make_server
 
 from agent.models import GENRES, NOT_STUDY
 from agent.screenshots.folder_gate import AccessDenied, FolderGate
 from agent.screenshots.reader import prepare_image
+from agent.web.local import protect, serve
 from evals.reader.grader import FOLDER, Label, load_labels
 
 PAGE = """<!doctype html>
@@ -83,6 +81,7 @@ def save_labels(path: Path, labels: list[Label]) -> None:
 
 def create_app(folder: Path, token: str, rng: random.Random) -> Flask:
     app = Flask(__name__)
+    protect(app, token, "marking")
     gate = FolderGate(folder)
     names = sorted(image.name for image in gate.list_images())
     path = folder / "labels.csv"
@@ -95,29 +94,8 @@ def create_app(folder: Path, token: str, rng: random.Random) -> Flask:
             PAGE, index=index, total=len(names), done=sum(name in labels for name in names), folder=folder,
             genres=GENRES, not_study=NOT_STUDY, chosen=chosen.genre if chosen else None)
 
-    @app.before_request
-    def only_this_browser():
-        if request.host.split(":")[0] not in ("127.0.0.1", "localhost"):
-            abort(403)
-        given = request.args.get("token", "") if request.path == "/" else ""
-        if not secrets.compare_digest((given or request.cookies.get("token", "")).encode(), token.encode()):
-            abort(403)
-
-    @app.after_request
-    def lock_down(response):
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
-            "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Cache-Control"] = "no-store"
-        return response
-
     @app.get("/")
     def start():
-        if "token" in request.args:
-            response = redirect("/")
-            response.set_cookie("token", token, httponly=True, samesite="Strict")
-            return response
         unmarked = next((n for n, name in enumerate(names) if name not in labels), None)
         return show(None) if unmarked is None else redirect(f"/show/{unmarked}")
 
@@ -150,17 +128,9 @@ def create_app(folder: Path, token: str, rng: random.Random) -> Flask:
 
 def main() -> None:
     FOLDER.mkdir(parents=True, exist_ok=True)
-    logging.getLogger("werkzeug").setLevel(logging.ERROR)  # its log would show the token
     token = secrets.token_urlsafe(24)
-    server = make_server("127.0.0.1", 0, create_app(FOLDER, token, random.Random()))
-    url = f"http://127.0.0.1:{server.server_port}/?token={token}"
-    print(f"Screenshots folder: {FOLDER}\nOpening the marking page. Press Control-C here when you are done.\n{url}",
-          flush=True)
-    webbrowser.open(url)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nStopped. Your answers are saved.")
+    serve(create_app(FOLDER, token, random.Random()), token,
+          f"Screenshots folder: {FOLDER}\nOpening the marking page.", "Stopped. Your answers are saved.")
 
 
 if __name__ == "__main__":

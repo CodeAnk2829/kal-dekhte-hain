@@ -1,7 +1,6 @@
 """Where the evals keep things."""
-from pathlib import Path
+from agent.paths import CACHE, ROOT, RUNS
 
-ROOT = Path(__file__).parent.parent
 CASES = ROOT / "evals" / "cases"
-RUNS = ROOT / "runs"  # never committed: results describe your screenshots
-CACHE = ROOT / ".cache"
+
+__all__ = ["CACHE", "CASES", "RUNS"]

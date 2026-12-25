@@ -17,7 +17,7 @@ def build_schedule(steps: list[Step], prefs: Prefs, now: datetime) -> Schedule:
     A topic that can't be finished by the deadline is left out, and so are all
     topics after it, because later topics may depend on earlier ones.
     """
-    _check(prefs)
+    check_prefs(prefs)
     weekly_limit = round(prefs.hours_per_week * 60)
     studied: dict[date, int] = {}  # minutes in each week, by its Monday
     sessions: list[Session] = []
@@ -42,7 +42,8 @@ def build_schedule(steps: list[Step], prefs: Prefs, now: datetime) -> Schedule:
     return Schedule(sessions, [])
 
 
-def _check(prefs: Prefs) -> None:
+def check_prefs(prefs: Prefs) -> None:
+    """Raises ValueError, with a message for the user, if the settings can't work."""
     if not prefs.days or not prefs.days <= set(range(7)):
         raise ValueError("Pick at least one study day.")
     if not SHORTEST <= prefs.session_minutes <= LONGEST:

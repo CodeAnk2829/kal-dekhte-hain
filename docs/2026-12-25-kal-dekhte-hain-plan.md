@@ -38,6 +38,7 @@ kal-dekhte-hain/
   src/agent/
     models.py            shared data types and genres
     keys.py              reads API keys from the Keychain
+    paths.py             where records and the search cache are kept
     screenshots/
       folder_gate.py     the only access to the user's files
       privacy.py         local text recognition and private-content rules
@@ -54,7 +55,11 @@ kal-dekhte-hain/
       items.py           schedule -> exact items to approve
       store.py           the only writer to Reminders and Calendar
       journal.py         adds approved items, records them, undoes them
-    web/                 Task 9: approval pages and run state; templates/
+    web/
+      app.py             the pages and the `kal-agent` command
+      run.py             one run: its stages, approvals and background work
+      local.py           keeps the pages private to this browser
+      templates/  static/
   tests/                 same folders as src/agent, plus evals/
   evals/
     reader/              label.py  make_tricks.py  grader.py  run.py
@@ -434,13 +439,13 @@ def test_refuses_more_than_60(store, journal):
 
 ### Task 9: Approval pages
 
-**Files:** Create `src/agent/web/app.py`, `src/agent/web/templates/*.html`; Test `tests/web/test_app.py`
+**Files:** Create `src/agent/web/app.py`, `run.py`, `local.py`, `templates/*.html`, `static/style.css`, `src/agent/paths.py`; Test `tests/web/test_app.py`
 
 **Consumes:** everything above. **Produces:** the command `uv run kal-agent`, and `create_app(services) -> Flask` so tests can pass fakes.
 
 Pages: **1 Folder** (opens the macOS picker) → **2 Images** (thumbnails, flag reasons, estimated cost, retention confirmation) → **3 Topics** (edit title and genre, remove, set preferences) → **4 Roadmap** (steps, links, dates, what does not fit, tick items) → **5 Done** (added items, Undo). A Stop button and the amount spent show throughout.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 def test_needs_token_and_local_host(client):
@@ -476,9 +481,17 @@ def test_one_failed_image_does_not_stop_the_run(app_run):
     assert "Skipped: broken.png" in page and "Consistent hashing" in page
 ```
 
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement. Bind to `127.0.0.1` on a free port, open the browser with a random token that becomes a `SameSite=Strict` cookie, and check token and Host on every request. Reading and planning run in one background thread, and pages refresh for progress. Folder access is revoked once reading ends or Stop is pressed. Model text is always escaped, and links open with `rel="noopener noreferrer"`.
-- [ ] **Step 4:** Run `uv run pytest`. Expected: all PASS. Commit `feat: add approval pages`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3:** Implement. Bind to `127.0.0.1` on a free port, open the browser with a random token that becomes a `SameSite=Strict` cookie, and check token and Host on every request. Reading and planning run in one background thread, and pages refresh for progress. Folder access is revoked once reading ends or Stop is pressed. Model text is always escaped, and links open with `rel="noopener noreferrer"`.
+- [x] **Step 4:** Run `uv run pytest`. Expected: all PASS. Commit `feat: add approval pages`.
+
+**Decided while building:**
+- Each approval works only in its own stage of the run, and each form carries the run's ID, so a double click or an old tab can't repeat or skip a step.
+- A page reads the stage once. Otherwise work finishing halfway through could leave a "working" page that never refreshes.
+- Two topics can't share a title, because items are listed under their topic by title.
+- Reading ends early after three failed calls in a row. What was already read is kept.
+- Only the first 60 items start ticked, matching the limit for one run.
+- The page's privacy checks are in `local.py`, and the marking page uses them too. They also refuse forms sent from other websites.
 
 ---
 

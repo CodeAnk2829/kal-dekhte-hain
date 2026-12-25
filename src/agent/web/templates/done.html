@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% import "macros.html" as m %}
+{% block title %}Done{% endblock %}
+{% block main %}
+{% if run.added %}
+<h1>Added {{ run.added }} item{{ "" if run.added == 1 else "s" }} to your Study Roadmap</h1>
+<p>Open Calendar and Reminders to see them. You can undo now, or the next time you open this app.</p>
+<div class="pair">
+  <form method="post" action="/undo">{{ m.token(run) }}<button>Undo</button></form>
+  <form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start another</button></form>
+</div>
+{% else %}
+<h1>Nothing from this run is left in Calendar or Reminders</h1>
+<p>The empty “Study Roadmap” calendar and list stay. You can delete them yourself.</p>
+<form method="post" action="/restart">{{ m.token(run) }}<button class="main">Start again</button></form>
+{% endif %}
+{% endblock %}
