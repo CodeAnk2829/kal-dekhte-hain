@@ -5,8 +5,8 @@ import logging
 import httpx
 import pytest
 
-from kal_agent.sarvam_api.budget import Budget, BudgetExceeded
-from kal_agent.sarvam_api.client import BadOutput, SarvamClient, SarvamError
+from agent.sarvam_api.budget import Budget, BudgetExceeded
+from agent.sarvam_api.client import BadOutput, SarvamClient, SarvamError
 
 MESSAGES = [{"role": "user", "content": "Hello"}]
 

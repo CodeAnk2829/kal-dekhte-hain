@@ -5,8 +5,8 @@ import threading
 import pytest
 from PIL import Image
 
-from kal_agent.screenshots import folder_gate
-from kal_agent.screenshots.folder_gate import AccessDenied, FolderGate
+from agent.screenshots import folder_gate
+from agent.screenshots.folder_gate import AccessDenied, FolderGate
 
 
 @pytest.fixture

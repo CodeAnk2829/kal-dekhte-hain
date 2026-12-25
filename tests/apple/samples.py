@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from kal_agent.models import Item
+from agent.models import Item
 
 
 def item(name, kind="event", hour=19):

@@ -4,7 +4,7 @@ import json
 
 from PIL import Image, ImageDraw, ImageFont
 
-from kal_agent.sarvam_api.client import ChatResult
+from agent.sarvam_api.client import ChatResult
 
 SYSTEM_FONT = "/System/Library/Fonts/SFNS.ttf"  # has a rupee sign, unlike Pillow's own font
 

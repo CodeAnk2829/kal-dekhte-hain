@@ -4,9 +4,9 @@ import time
 
 import pytest
 
-from kal_agent.apple import journal as journal_module
-from kal_agent.apple.journal import JournalDamaged, undo, write_items
-from kal_agent.apple.store import StoreError
+from agent.apple import journal as journal_module
+from agent.apple.journal import JournalDamaged, undo, write_items
+from agent.apple.store import StoreError
 from tests.apple.samples import A, B, R, item, keys
 
 

@@ -5,8 +5,8 @@ The stand-in for EventKit only knows functions that really exist.
 import EventKit
 import pytest
 
-from kal_agent.apple.journal import undo, write_items
-from kal_agent.apple.store import AccessNotGranted, AppleStore, StoreError
+from agent.apple.journal import undo, write_items
+from agent.apple.store import AccessNotGranted, AppleStore, StoreError
 from tests.apple.samples import A, R, keys
 
 

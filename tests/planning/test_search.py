@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from kal_agent.planning.search import SearchBlocked, Searcher, SearchError
+from agent.planning.search import SearchBlocked, Searcher, SearchError
 
 RESULTS = [{"title": f"Page {n}", "url": f"https://site.example/{n}", "content": "text", "score": 1} for n in range(8)]
 

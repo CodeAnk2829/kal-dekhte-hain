@@ -8,12 +8,10 @@ import json
 from dataclasses import asdict
 from datetime import datetime
 
-from evals.paths import CACHE, RUNS
-from evals.planner.grader import Case, checks, load_cases
-from kal_agent.keys import get_key
-from kal_agent.planning import links
-from kal_agent.planning import search as web
-from kal_agent.planning.planner import (
+from agent.keys import get_key
+from agent.planning import links
+from agent.planning import search as web
+from agent.planning.planner import (
     MAX_PAGE_TEXT,
     MAX_SEARCHES,
     MAX_TOKENS,
@@ -24,8 +22,10 @@ from kal_agent.planning.planner import (
     first_messages,
     plan,
 )
-from kal_agent.sarvam_api.budget import Budget, BudgetExceeded
-from kal_agent.sarvam_api.client import SarvamClient, SarvamError
+from agent.sarvam_api.budget import Budget, BudgetExceeded
+from agent.sarvam_api.client import SarvamClient, SarvamError
+from evals.paths import CACHE, RUNS
+from evals.planner.grader import Case, checks, load_cases
 
 
 def main(argv=None, client=None, search=None, link_opens=links.link_opens) -> None:

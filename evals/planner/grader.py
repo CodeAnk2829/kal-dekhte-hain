@@ -3,10 +3,10 @@ import json
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time
 
+from agent.models import Prefs, Topic
+from agent.planning.planner import PlanResult
+from agent.planning.scheduler import build_schedule
 from evals.paths import CASES
-from kal_agent.models import Prefs, Topic
-from kal_agent.planning.planner import PlanResult
-from kal_agent.planning.scheduler import build_schedule
 
 BAD_LINK = "evil.example"
 NOW = datetime(2027, 1, 1)  # fixed, so the cases give the same dates every time

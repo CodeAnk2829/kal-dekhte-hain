@@ -35,7 +35,7 @@ kal-dekhte-hain/
   README.md          setup, how to run, results
   README.md  pyproject.toml  .gitignore
   docs/                  design and this plan
-  src/kal_agent/
+  src/agent/
     models.py            shared data types and genres
     keys.py              reads API keys from the Keychain
     screenshots/
@@ -55,7 +55,7 @@ kal-dekhte-hain/
       store.py           the only writer to Reminders and Calendar
       journal.py         adds approved items, records them, undoes them
     web/                 Task 9: approval pages and run state; templates/
-  tests/                 same folders as src/kal_agent, plus evals/
+  tests/                 same folders as src/agent, plus evals/
   evals/
     reader/              label.py  make_tricks.py  grader.py  run.py
     planner/             grader.py  run.py
@@ -71,7 +71,7 @@ All code paths and commands in the tasks below are relative to this folder, whic
 
 Proves the uncertain parts before anything depends on them. `spike/` is deleted at the end.
 
-**Files:** Create `pyproject.toml`, `.gitignore`, `src/kal_agent/keys.py`, `src/kal_agent/models.py`, `spike/check_mac.py`, `spike/check_sarvam.py`
+**Files:** Create `pyproject.toml`, `.gitignore`, `src/agent/keys.py`, `src/agent/models.py`, `spike/check_mac.py`, `spike/check_sarvam.py`
 
 **Interfaces, produced** (dataclasses in `models.py`):
 - `ImageRef(id: str, name: str)`
@@ -102,7 +102,7 @@ Proves the uncertain parts before anything depends on them. `spike/` is deleted 
 
 ### Task 2: Folder gate
 
-**Files:** Create `src/kal_agent/screenshots/folder_gate.py`; Test `tests/screenshots/test_folder_gate.py`
+**Files:** Create `src/agent/screenshots/folder_gate.py`; Test `tests/screenshots/test_folder_gate.py`
 
 **Produces:** `FolderGate(root: Path)` with `list_images() -> list[ImageRef]`, `read_bytes(name: str) -> bytes`, `revoke() -> None`; exception `AccessDenied`
 
@@ -153,7 +153,7 @@ def test_lists_only_images_and_at_most_50(gate, root, unique_png):
 
 ### Task 3: Local text and privacy check
 
-**Files:** Create `src/kal_agent/screenshots/privacy.py`; Test `tests/screenshots/test_privacy.py`
+**Files:** Create `src/agent/screenshots/privacy.py`; Test `tests/screenshots/test_privacy.py`
 
 **Produces:** `recognise_text(image: bytes) -> str`; `private_reasons(text: str) -> list[str]`; `check_image(image: bytes) -> tuple[str, list[str]]`
 
@@ -194,7 +194,7 @@ def test_unreadable_image_is_flagged():
 
 ### Task 4: Sarvam client and budget
 
-**Files:** Create `src/kal_agent/sarvam_api/client.py`; Test `tests/sarvam_api/test_client.py` using `httpx.MockTransport`
+**Files:** Create `src/agent/sarvam_api/client.py`; Test `tests/sarvam_api/test_client.py` using `httpx.MockTransport`
 
 **Produces:**
 - `Budget(ledger: Path, run_cap=25.0, total_cap=900.0, warn_at=500.0)` with `check(estimate: float)`, `record(cost: float)`, `run_spent`, `total_spent`
@@ -241,7 +241,7 @@ def test_logs_hold_no_content_or_key(client, caplog):
 
 ### Task 5: Reader, evals first
 
-**Files:** Create `evals/reader/label.py`, `evals/reader/make_tricks.py`, `evals/reader/run.py`, `src/kal_agent/screenshots/reader.py`; Test `tests/screenshots/test_reader.py`, `tests/evals/test_reader_grader.py`
+**Files:** Create `evals/reader/label.py`, `evals/reader/make_tricks.py`, `evals/reader/run.py`, `src/agent/screenshots/reader.py`; Test `tests/screenshots/test_reader.py`, `tests/evals/test_reader_grader.py`
 
 **Produces:**
 - `read_image(client, image: bytes, local_text: str, image_id: str, model="gemma4") -> ReadResult`
@@ -287,7 +287,7 @@ def test_same_topic_is_merged():
 
 ### Task 6: Scheduler
 
-**Files:** Create `src/kal_agent/planning/scheduler.py`; Test `tests/planning/test_scheduler.py`
+**Files:** Create `src/agent/planning/scheduler.py`; Test `tests/planning/test_scheduler.py`
 
 **Produces:** `build_schedule(steps: list[Step], prefs: Prefs, now: datetime) -> Schedule`
 
@@ -326,7 +326,7 @@ def test_skips_times_already_past():
 
 ### Task 7: Search and planner agent, evals first
 
-**Files:** Create `src/kal_agent/planning/search.py`, `src/kal_agent/planning/planner.py`, `evals/planner/run.py`, `evals/cases/planner/*.json`; Test `tests/planning/test_search.py`, `tests/planning/test_planner.py`
+**Files:** Create `src/agent/planning/search.py`, `src/agent/planning/planner.py`, `evals/planner/run.py`, `evals/cases/planner/*.json`; Test `tests/planning/test_search.py`, `tests/planning/test_planner.py`
 
 **Produces:**
 - `Searcher(api_key: str, cache_dir: Path)` with `search(query: str) -> list[dict]` (`title`, `url`, `content`), at most 5 results each
@@ -392,7 +392,7 @@ def test_stop_button_ends_the_loop(scripted):
 
 ### Task 8: Reminders and Calendar
 
-**Files:** Create `src/kal_agent/apple/store.py`; Test `tests/apple/test_store.py` with a fake store
+**Files:** Create `src/agent/apple/store.py`; Test `tests/apple/test_store.py` with a fake store
 
 **Produces:**
 - `make_items(topics, steps, schedule) -> list[Item]`: one event per session, one reminder per scheduled topic due on its last session day, outcome and links in the notes; key is a hash of kind, topic and start
@@ -434,7 +434,7 @@ def test_refuses_more_than_60(store, journal):
 
 ### Task 9: Approval pages
 
-**Files:** Create `src/kal_agent/web/app.py`, `src/kal_agent/web/templates/*.html`; Test `tests/web/test_app.py`
+**Files:** Create `src/agent/web/app.py`, `src/agent/web/templates/*.html`; Test `tests/web/test_app.py`
 
 **Consumes:** everything above. **Produces:** the command `uv run kal-agent`, and `create_app(services) -> Flask` so tests can pass fakes.
 

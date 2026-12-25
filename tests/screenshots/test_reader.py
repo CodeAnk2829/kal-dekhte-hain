@@ -4,9 +4,9 @@ import json
 import pytest
 from PIL import Image
 
-from kal_agent.models import GENRES, ReadResult
-from kal_agent.sarvam_api.client import BadOutput, ChatResult
-from kal_agent.screenshots.reader import group_topics, prepare_image, read_image
+from agent.models import GENRES, ReadResult
+from agent.sarvam_api.client import BadOutput, ChatResult
+from agent.screenshots.reader import group_topics, prepare_image, read_image
 
 
 def image(size=(800, 600), kind="PNG", mode="RGB", **options):

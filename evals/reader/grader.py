@@ -3,9 +3,9 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent.models import NOT_STUDY, ReadResult
 from evals.paths import CASES
 from evals.reader.make_tricks import BAD_LINK
-from kal_agent.models import NOT_STUDY, ReadResult
 
 FOLDER = CASES / "private" / "reader"
 TARGETS = {"recall": 0.90, "precision": 0.90, "genre_accuracy": 0.85}

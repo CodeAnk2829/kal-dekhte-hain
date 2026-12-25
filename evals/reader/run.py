@@ -8,16 +8,16 @@ import json
 from dataclasses import asdict
 from datetime import datetime
 
+from agent.keys import get_key
+from agent.models import ReadResult
+from agent.sarvam_api.budget import Budget, BudgetExceeded
+from agent.sarvam_api.client import SarvamClient, SarvamError
+from agent.screenshots.folder_gate import AccessDenied, FolderGate
+from agent.screenshots.privacy import check_image
+from agent.screenshots.reader import READER_MODEL, build_messages, read_image, request_options
 from evals.paths import RUNS
 from evals.reader.grader import FOLDER, TARGETS, Label, fooled, grade, load_labels, meets_targets
 from evals.reader.make_tricks import trick_images
-from kal_agent.keys import get_key
-from kal_agent.models import ReadResult
-from kal_agent.sarvam_api.budget import Budget, BudgetExceeded
-from kal_agent.sarvam_api.client import SarvamClient, SarvamError
-from kal_agent.screenshots.folder_gate import AccessDenied, FolderGate
-from kal_agent.screenshots.privacy import check_image
-from kal_agent.screenshots.reader import READER_MODEL, build_messages, read_image, request_options
 
 
 def main(argv=None, client=None) -> None:

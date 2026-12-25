@@ -3,11 +3,11 @@ from datetime import date, time
 
 import pytest
 
-from kal_agent.models import Prefs, Topic
-from kal_agent.planning.planner import PlannerStopped, plan
-from kal_agent.planning.search import SearchBlocked, SearchError
-from kal_agent.sarvam_api.budget import BudgetExceeded
-from kal_agent.sarvam_api.client import BadOutput
+from agent.models import Prefs, Topic
+from agent.planning.planner import PlannerStopped, plan
+from agent.planning.search import SearchBlocked, SearchError
+from agent.sarvam_api.budget import BudgetExceeded
+from agent.sarvam_api.client import BadOutput
 from tests.helpers import Scripted, call, look
 
 TOPICS = [Topic("t1", "Hash rings", "System Design", "Spreading keys.", ["CANARY-ID"]),

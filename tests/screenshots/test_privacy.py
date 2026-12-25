@@ -1,8 +1,8 @@
 """All private data here is made up."""
 import pytest
 
-from kal_agent.screenshots import privacy
-from kal_agent.screenshots.privacy import check_image, private_reasons
+from agent.screenshots import privacy
+from agent.screenshots.privacy import check_image, private_reasons
 from tests.helpers import picture
 
 

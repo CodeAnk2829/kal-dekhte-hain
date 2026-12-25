@@ -5,8 +5,8 @@ from datetime import date, datetime, time, timedelta
 
 import pytest
 
-from kal_agent.models import Prefs, Step
-from kal_agent.planning.scheduler import build_schedule
+from agent.models import Prefs, Step
+from agent.planning.scheduler import build_schedule
 
 NOW = datetime(2027, 1, 1, 9, 0)
 PREFS = Prefs(start=date(2027, 1, 4), deadline=date(2027, 1, 17), days={0, 2, 4},  # Mon, Wed, Fri

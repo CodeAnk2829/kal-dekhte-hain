@@ -15,10 +15,10 @@ from pathlib import Path
 from flask import Flask, abort, redirect, render_template_string, request
 from werkzeug.serving import make_server
 
+from agent.models import GENRES, NOT_STUDY
+from agent.screenshots.folder_gate import AccessDenied, FolderGate
+from agent.screenshots.reader import prepare_image
 from evals.reader.grader import FOLDER, Label, load_labels
-from kal_agent.models import GENRES, NOT_STUDY
-from kal_agent.screenshots.folder_gate import AccessDenied, FolderGate
-from kal_agent.screenshots.reader import prepare_image
 
 PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">

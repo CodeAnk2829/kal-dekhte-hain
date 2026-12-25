@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from kal_agent import keys
+from agent import keys
 
 
 @pytest.fixture

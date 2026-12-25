@@ -2,8 +2,8 @@
 import httpx
 import pytest
 
-from kal_agent.planning import links
-from kal_agent.planning.links import link_opens
+from agent.planning import links
+from agent.planning.links import link_opens
 
 HOSTS = {"public.example": "93.184.215.14", "other.example": "93.184.215.15", "localhost": "127.0.0.1",
          "inside.example": "10.0.0.5"}

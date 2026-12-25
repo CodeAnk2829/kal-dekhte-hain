@@ -2,10 +2,10 @@ import json
 
 import pytest
 
+from agent.models import Resource, Step
+from agent.planning.planner import PlanResult
 from evals.planner import run
 from evals.planner.grader import checks, load_cases
-from kal_agent.models import Resource, Step
-from kal_agent.planning.planner import PlanResult
 from tests.helpers import Scripted, call, look
 
 CASES = {case.name: case for case in load_cases()}

@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from kal_agent.apple.items import make_items
-from kal_agent.models import Resource, Schedule, Session, Step, Topic
+from agent.apple.items import make_items
+from agent.models import Resource, Schedule, Session, Step, Topic
 from tests.apple.samples import keys
 
 TOPICS = [Topic("t1", "Hash rings", "System Design", "s", []), Topic("t2", "Caching", "System Design", "s", [])]

@@ -11,10 +11,10 @@ Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure th
 
 | Folder | What it does |
 |---|---|
-| `src/kal_agent/screenshots/` | Opens the folder you allow, checks for private content, reads each image |
-| `src/kal_agent/sarvam_api/` | Talks to Sarvam and enforces the spending limits |
-| `src/kal_agent/planning/` | Searches the web, checks links, plans the roadmap, sets the dates |
-| `src/kal_agent/apple/` | Adds approved items to Reminders and Calendar, and undoes them |
+| `src/agent/screenshots/` | Opens the folder you allow, checks for private content, reads each image |
+| `src/agent/sarvam_api/` | Talks to Sarvam and enforces the spending limits |
+| `src/agent/planning/` | Searches the web, checks links, plans the roadmap, sets the dates |
+| `src/agent/apple/` | Adds approved items to Reminders and Calendar, and undoes them |
 | `evals/` | Measures how good the reader and planner are |
 | `tests/` | Checks the code, with no network and no credits |
 | `docs/` | Design and build plan |

@@ -1,6 +1,6 @@
 import pytest
 
-from kal_agent.sarvam_api.budget import Budget, BudgetExceeded
+from agent.sarvam_api.budget import Budget, BudgetExceeded
 
 
 def test_default_limits(ledger):

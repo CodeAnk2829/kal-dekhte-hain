@@ -4,11 +4,11 @@ Run it from the Terminal app: uv run python -m evals.apple.try_calendar
 """
 from datetime import datetime, timedelta
 
+from agent.apple.items import make_items
+from agent.apple.journal import undo, write_items
+from agent.apple.store import NAME, AppleStore, StoreError
+from agent.models import Resource, Schedule, Session, Step, Topic
 from evals.paths import RUNS
-from kal_agent.apple.items import make_items
-from kal_agent.apple.journal import undo, write_items
-from kal_agent.apple.store import NAME, AppleStore, StoreError
-from kal_agent.models import Resource, Schedule, Session, Step, Topic
 
 JOURNAL = RUNS / "try-calendar.json"
 
