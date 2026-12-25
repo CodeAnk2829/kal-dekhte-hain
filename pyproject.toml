@@ -2,6 +2,9 @@
 name = "kal-agent"
 version = "0.1.0"
 description = "Turns saved screenshots into a dated study roadmap"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "flask>=3.1.3",
