@@ -450,7 +450,7 @@ def test_refuses_more_than_60(store, journal):
 
 **Consumes:** everything above. **Produces:** the command `uv run kal-agent`, and `create_app(services) -> Flask` so tests can pass fakes.
 
-Pages: **1 Folder** (opens the macOS picker) → **2 Images** (thumbnails, flag reasons, estimated cost, retention confirmation) → **3 Topics** (edit title and genre, remove, set preferences) → **4 Roadmap** (steps, links, dates, what does not fit, tick items) → **5 Done** (added items, Undo). A Stop button and the amount spent show throughout.
+Pages: **1 Folder** (opens the macOS picker) → **2 Images** (thumbnails, flag reasons, estimated cost) → **3 Topics** (edit title and genre, remove, set preferences) → **4 Roadmap** (steps, links, dates, what does not fit, tick items) → **5 Done** (added items, Undo). A Stop button and the amount spent show throughout.
 
 - [x] **Step 1: Write failing tests**
 
@@ -470,10 +470,6 @@ def test_flagged_images_start_unticked(app_run):
 def test_only_ticked_images_are_sent(app_run):
     app_run.pick_folder(); app_run.approve(["study.png"])
     assert app_run.reader_calls == ["study.png"]
-
-def test_sending_needs_retention_confirmation(app_run):
-    app_run.pick_folder(); app_run.approve(["study.png"], confirmed=False)
-    assert app_run.reader_calls == []
 
 def test_nothing_written_before_item_approval(app_run):
     app_run.go_to_roadmap()

@@ -137,9 +137,8 @@ class AppRun:
     def pick_folder(self):
         return self.send("/folder")
 
-    def approve(self, names, confirmed=True):
-        form = {"confirmed": "yes"} if confirmed else {}
-        return self.send("/images", image=[self.image_id(name) for name in names], **form)
+    def approve(self, names):
+        return self.send("/images", image=[self.image_id(name) for name in names])
 
     def topic_form(self, **changes):
         form = {"keep": ["t1"], "title-t1": "Consistent hashing",

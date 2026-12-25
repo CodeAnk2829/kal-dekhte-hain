@@ -119,7 +119,7 @@ class Run:
         else:
             self._close_folder()
 
-    def approve_images(self, ids: list[str], confirmed: bool) -> None:
+    def approve_images(self, ids: list[str]) -> None:
         if self.stage != "images":
             return
         if not set(ids) <= self.pictures.keys():
@@ -128,8 +128,6 @@ class Run:
         self.ticked = set(ids)
         if not ids:
             self.notice = "Tick at least one image to send."
-        elif not confirmed:
-            self.notice = "Confirm your Sarvam data settings before anything is sent."
         elif self._move("images", "reading"):
             self._work(self._read_images, back_to="images")
 

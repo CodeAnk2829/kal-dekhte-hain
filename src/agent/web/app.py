@@ -73,8 +73,7 @@ def create_app(services: Services, token: str) -> Flask:
 
     @app.post("/images")
     def images():
-        return on_this_run(lambda run: run.approve_images(
-            request.form.getlist("image"), request.form.get("confirmed") == "yes"))
+        return on_this_run(lambda run: run.approve_images(request.form.getlist("image")))
 
     @app.post("/topics")
     def topics():

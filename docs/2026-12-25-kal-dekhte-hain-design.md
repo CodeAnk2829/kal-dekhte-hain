@@ -60,7 +60,7 @@ Enforced by code. A prompt instruction never counts as a guardrail.
 | Reads outside the folder | One module opens user files, by plain file name only. Symlinks and subfolders are refused. Access ends with the run. |
 | Private image is sent | Local check flags likely private images, which start unselected. Nothing is sent before approval. |
 | Text in an image or web page gives orders | Reader has no tools. Planner has no files, images or write tools. |
-| Data kept by Sarvam | The user confirms that retention is "No retention" and training use is off before the first send. |
+| Data kept by Sarvam | The README tells the user how to set retention to "No retention". The app does not check or ask. |
 | Invented or dead links | A link must come from this run's search results and must open. |
 | Harmful address | The link checker allows public http(s) only, and re-checks after each redirect. |
 | Unwanted or duplicate items | Exact items approved first. At most 60 per run. IDs are recorded, so undo removes only those. |

@@ -26,7 +26,6 @@
   {% endif %}
   {{ m.skipped(run) }}
   <div class="decide">
-    <label><input type="checkbox" name="confirmed" value="yes"> In my Sarvam account, retention is set to “No retention” and training use is off</label>
     <button class="main">Send ticked images</button>
     <p class="small">All {{ run.pictures|length }} would cost at most ₹{{ "%.2f"|format(most) }} before GST. Fewer cost less.</p>
   </div>

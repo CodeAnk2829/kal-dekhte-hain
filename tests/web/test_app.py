@@ -36,7 +36,7 @@ def test_another_website_cannot_send_forms(app_run):
 
 def test_form_from_an_older_run_does_nothing(app_run):
     app_run.pick_folder()
-    app_run.browser.post("/images", data={"run": "old", "image": [app_run.image_id("study.png")], "confirmed": "yes"})
+    app_run.browser.post("/images", data={"run": "old", "image": [app_run.image_id("study.png")]})
     assert "out of date" in app_run.page and app_run.client.read == []
 
 
@@ -63,17 +63,10 @@ def test_flagged_image_can_still_be_chosen(app_run):
     assert app_run.client.read == ["private.png"]
 
 
-def test_sending_needs_retention_confirmation(app_run):
-    app_run.pick_folder()
-    page = app_run.approve(["study.png"], confirmed=False)
-    assert app_run.client.read == [] and "Confirm" in page
-    assert app_run.ticked("study.png") and not app_run.ticked("sql.png")  # the choice is kept
-
-
 @pytest.mark.parametrize("images", [[], ["made-up"]])
 def test_nothing_or_unknown_ticked(app_run, images):
     app_run.pick_folder()
-    app_run.send("/images", image=images, confirmed="yes")
+    app_run.send("/images", image=images)
     assert app_run.client.read == []
 
 
@@ -98,7 +91,7 @@ def test_image_changed_after_approval_page_is_not_sent(app_run):
     app_run.pick_folder()
     wanted = app_run.image_id("study.png")
     (app_run.folder / "study.png").write_bytes((app_run.folder / "private.png").read_bytes())
-    page = app_run.send("/images", image=[wanted], confirmed="yes")
+    page = app_run.send("/images", image=[wanted])
     assert app_run.client.read == [] and "Skipped: study.png" in page
 
 
@@ -338,7 +331,7 @@ def test_stop_while_reading(app_run):
     app_run.pick_folder()
     run_id = app_run.app.current_run().id
     ids = [app_run.image_id(name) for name in ("study.png", "sql.png", "joke.png")]
-    app_run.browser.post("/images", data={"run": run_id, "confirmed": "yes", "image": ids})
+    app_run.browser.post("/images", data={"run": run_id, "image": ids})
     started.wait(5)
     working = app_run.browser.get("/").text
     assert "Stop" in working and 'http-equiv="refresh"' in working

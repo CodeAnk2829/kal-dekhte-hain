@@ -56,10 +56,6 @@ security add-generic-password -U -a "$USER" -s kal-agent-tavily -w
 
 To change a key later, run the same command again.
 
-### 5. Check your Sarvam data settings
-
-In Sarvam's dashboard, open Settings → Workspace → Data policy. Set Model APIs to **No retention**, and make sure training use is off. The app asks you to confirm this before it sends anything.
-
 ## Check that it works
 
 Run these from the project's folder in Terminal. The first two are free.
@@ -121,8 +117,7 @@ Your Mac looks for private content such as one-time codes, passwords and bank de
 
 1. Look through the images yourself. The check can miss things, and it can't recognise private chats. Click an image to see it full size.
 2. Untick anything you don't want to send to Sarvam.
-3. Tick the box about your Sarvam data settings.
-4. Press **Send ticked images**. The most it can cost is shown under the button.
+3. Press **Send ticked images**. The most it can cost is shown under the button.
 
 ![The image approval page, with a bank message set apart as private and unticked](images/images.png)
 
