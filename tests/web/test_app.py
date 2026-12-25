@@ -376,7 +376,7 @@ def test_text_from_images_and_pages_cannot_run(tmp_path):
     bad = "<script>alert(1)</script>"
     app_run = AppRun(tmp_path, {"study.png": {**STUDY, "topic": bad, "summary": bad}})
     app_run._search = None
-    app_run.services.make_search = lambda: lambda q: [{"title": bad, "url": FOUND, "content": bad}]
+    app_run.services.make_search = lambda: lambda q, sites: [{"title": bad, "url": FOUND, "content": bad}]
     pages = app_run.go_to_topics() + app_run.send("/topics", **app_run.topic_form(**{"title-t1": bad}))
     assert "<script" not in pages and "&lt;script&gt;" in pages
 

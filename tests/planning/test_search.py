@@ -35,6 +35,15 @@ def test_returns_at_most_five_results(searcher):
     assert json.loads(request.content) == {"query": "consistent hashing", "search_depth": "basic", "max_results": 5}
 
 
+def test_search_limited_to_sites(searcher):
+    fake = FakeTavily()
+    for sites in (["mit.edu"], ["mit.edu"], []):
+        searcher(fake).search("consistent hashing", sites)
+    asked = [json.loads(request.content) for request in fake.sent]
+    assert [request.get("include_domains") for request in asked] == [["mit.edu"], None]  # each saved separately
+    assert all(request["search_depth"] == "basic" for request in asked)  # the other kind costs double
+
+
 def test_same_search_is_free_the_second_time(searcher, tmp_path):
     fake = FakeTavily()
     first = searcher(fake).search("Consistent hashing")

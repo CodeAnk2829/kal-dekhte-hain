@@ -38,7 +38,7 @@ class Services:
     pick_folder: Callable[[], Path | None]
     check_image: Callable[[bytes], tuple[str, list[str]]]
     make_client: Callable[[], object]
-    make_search: Callable[[], Callable[[str], list[dict]]]
+    make_search: Callable[[], Callable[[str, list[str]], list[dict]]]
     link_opens: Callable[[str], bool]
     make_store: Callable[[], object]
     runs: Path
@@ -242,13 +242,13 @@ class Run:
         try:
             search = self._services.make_search()
 
-            def told(query: str) -> list[dict]:
+            def told(query: str, sites: list[str]) -> list[dict]:
                 self._tell(f"Searching the web for “{query}”")
-                pages = search(query)
+                pages = search(query, sites)
                 self._tell("Planning with sarvam-105b")
                 return pages
 
-            roadmap = plan(self.client, topics, prefs, told, self._services.link_opens,
+            roadmap = plan(self.client, topics, told, self._services.link_opens,
                            lambda: self.stage == "stopped")
         except (PlannerStopped, SarvamError, SearchBlocked, BudgetExceeded, MissingKey) as error:
             self.notice = str(error)

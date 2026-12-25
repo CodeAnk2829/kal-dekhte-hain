@@ -395,6 +395,13 @@ def test_stop_button_ends_the_loop(scripted):
 
 ---
 
+**Changed after the first real run:**
+- The planner names 3 to 5 trusted sites for each search, because open searches returned mostly small blogs. Searching without sites is the fallback.
+- It is no longer told how much time the person has. It filled the total instead of judging each topic.
+- New checks in the planner test: well-known sources, English pages and sensible hours.
+
+---
+
 ### Task 8: Reminders and Calendar
 
 **Files:** Create `src/agent/apple/store.py`; Test `tests/apple/test_store.py` with a fake store

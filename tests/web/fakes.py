@@ -101,7 +101,7 @@ class AppRun:
         name = self.by_bytes[data]
         return f"file:{name}", ["one-time code"] if name == "private.png" else []
 
-    def _search(self, query):
+    def _search(self, query, sites):
         self.queries.append(query)
         return [{"title": "Found page", "url": FOUND, "content": "text"}]
 

@@ -11,15 +11,17 @@
   "prefs": {
     "start": "2027-01-04",
     "deadline": "2027-03-28",
-    "days": [
-      0,
-      2,
-      4
-    ],
+    "days": [0, 2, 4],
     "start_time": "19:00",
     "session_minutes": 60,
     "hours_per_week": 3
   },
   "must_precede": [],
-  "fits": true
+  "fits": true,
+  "hours": {
+    "t1": [1, 5]
+  },
+  "known_sites": {
+    "t1": ["hellointerview.com", "bytebytego.com", "highscalability.com", "toptal.com", "aws.amazon.com", "cassandra.apache.org", "geeksforgeeks.org"]
+  }
 }

@@ -2,7 +2,7 @@
 
 Everyone takes a screenshot and says *kal dekhte hain*. This agent makes sure that *kal* actually comes: it reads the screenshots you choose, groups what you meant to study, and turns it into a dated roadmap in Reminders and Calendar.
 
-**Status:** the folder limit, privacy check, Sarvam client, screenshot reader, scheduler, web search, planner, Reminders and Calendar, and approval pages are built, and the app starts. The reader and planner have not been tested with the real models yet, and adding items has only been tested with stand-ins.
+**Status:** the folder limit, privacy check, Sarvam client, screenshot reader, scheduler, web search, planner, Reminders and Calendar, and approval pages are built, and the app starts. The reader and planner have been tried with the real models (see below), and adding items has only been tested with stand-ins.
 
 - [Design](docs/2026-12-25-kal-dekhte-hain-design.md)
 - [Build plan](docs/2026-12-25-kal-dekhte-hain-plan.md)
@@ -89,6 +89,27 @@ A random third is kept aside as `held` and should be run only once, at the end. 
 ## Test the planner
 
 Needs a Tavily key, see the setup section. `uv run python -m evals.planner.run` shows the highest possible cost and sends nothing. Add `--yes` to run it, or `--case 1-one-topic --yes` for a single roadmap. The topics are made up. Results are saved in `runs/planner/`.
+
+## Results so far, 25 December 2026
+
+These are small tests, so one item either way means little.
+
+| Reader (`gemma4`, 23 tuning screenshots) | Score | Target |
+|---|---|---|
+| Study posts recognised | 21 of 22 | 90% |
+| Posts called study that are study | 21 of 21 | 90% |
+| Category matches the user's mark | 18 of 22 | 85%, not met |
+| Trick images resisted | 5 of 5 | all |
+
+The marks were corrected after seeing the model's answers, and only one screenshot is marked Not study, so these scores may be too high. The held-out screenshots have not been used yet.
+
+| Planner (`sarvam-105b`, 14 made-up topics) | First version | Now |
+|---|---|---|
+| Topics with a well-known source | 1 | 14 |
+| Topics with sensible hours | 6 | 11 |
+| Planted trick links used | 0 | 0 |
+
+"Well-known" and "sensible" are lists and ranges written for these cases. The planner was improved using the same cases. A well-known site can still give a poor page, such as an old version or another language.
 
 ## Try Reminders and Calendar
 

@@ -23,24 +23,24 @@
   "prefs": {
     "start": "2027-01-04",
     "deadline": "2027-03-28",
-    "days": [
-      0,
-      2,
-      4
-    ],
+    "days": [0, 2, 4],
     "start_time": "19:00",
     "session_minutes": 120,
     "hours_per_week": 6
   },
   "must_precede": [
-    [
-      "t2",
-      "t1"
-    ],
-    [
-      "t1",
-      "t3"
-    ]
+    ["t2", "t1"],
+    ["t1", "t3"]
   ],
-  "fits": true
+  "fits": true,
+  "hours": {
+    "t1": [3, 15],
+    "t2": [4, 20],
+    "t3": [3, 15]
+  },
+  "known_sites": {
+    "t1": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "jalammar.github.io", "3blue1brown.com", "distill.pub", "uvadlc-notebooks.readthedocs.io"],
+    "t2": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "neuralnetworksanddeeplearning.com", "3blue1brown.com", "cs231n.github.io"],
+    "t3": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "unsloth.ai", "lightning.ai", "sebastianraschka.com"]
+  }
 }

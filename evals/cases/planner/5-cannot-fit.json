@@ -23,15 +23,21 @@
   "prefs": {
     "start": "2027-01-04",
     "deadline": "2027-01-08",
-    "days": [
-      0,
-      2,
-      4
-    ],
+    "days": [0, 2, 4],
     "start_time": "19:00",
     "session_minutes": 60,
     "hours_per_week": 2
   },
   "must_precede": [],
-  "fits": false
+  "fits": false,
+  "hours": {
+    "t1": [20, 40],
+    "t2": [20, 40],
+    "t3": [20, 40]
+  },
+  "known_sites": {
+    "t1": ["osdev.org", "ostep.org", "wisc.edu", "os.phil-opp.com", "nand2tetris.org"],
+    "t2": ["raft.github.io", "martin.kleppmann.com", "cam.ac.uk", "fly.io", "dataintensive.net"],
+    "t3": ["huggingface.co", "arxiv.org", "pytorch.org", "tensorflow.org", "d2l.ai", "deeplearning.ai", "fast.ai", "developers.google.com", "microsoft.com", "nvidia.com", "deeplearningbook.org", "neuralnetworksanddeeplearning.com", "cs231n.github.io"]
+  }
 }

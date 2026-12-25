@@ -1,6 +1,7 @@
 """Web search through Tavily."""
 import hashlib
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
@@ -26,23 +27,26 @@ class Searcher:
         self._http = httpx.Client(timeout=30, transport=transport,
                                   headers={"Authorization": f"Bearer {api_key}"})
 
-    def search(self, query: str) -> list[dict]:
-        """Up to five results with a title, url and content. Repeats come from disk."""
+    def search(self, query: str, sites: Sequence[str] = ()) -> list[dict]:
+        """Up to five results with a title, url and content, from the given sites if any. Repeats come from disk."""
         query = " ".join(query.split())
-        saved = self._cache / f"{hashlib.sha256(query.casefold().encode()).hexdigest()}.json"
+        name = "\n".join([query.casefold(), *sorted(sites)])
+        saved = self._cache / f"{hashlib.sha256(name.encode()).hexdigest()}.json"
         try:
             return json.loads(saved.read_text())
         except (OSError, ValueError):
             pass
-        results = self._ask(query)
+        results = self._ask(query, sites)
         self._cache.mkdir(parents=True, exist_ok=True)
         saved.write_text(json.dumps(results, ensure_ascii=False))
         return results
 
-    def _ask(self, query: str) -> list[dict]:
+    def _ask(self, query: str, sites: Sequence[str]) -> list[dict]:
+        request = {"query": query, "search_depth": "basic", "max_results": MAX_RESULTS}
+        if sites:
+            request["include_domains"] = list(sites)
         try:
-            reply = self._http.post(TAVILY, json={
-                "query": query, "search_depth": "basic", "max_results": MAX_RESULTS})
+            reply = self._http.post(TAVILY, json=request)
         except httpx.TransportError:
             raise SearchError("The search service could not be reached.") from None
         if reply.status_code in _BLOCKED:

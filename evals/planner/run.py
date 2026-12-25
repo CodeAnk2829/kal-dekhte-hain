@@ -64,21 +64,21 @@ def main(argv=None, client=None, search=None, link_opens=links.link_opens) -> No
 def _dearest_turn(client, case: Case) -> float:
     """The cost of a turn that carries the text of every search."""
     pages = "x" * (MAX_SEARCHES * web.MAX_RESULTS * (MAX_PAGE_TEXT + 200))
-    messages = first_messages(case.topics, case.prefs) + [{"role": "tool", "content": pages}]
+    messages = first_messages(case.topics) + [{"role": "tool", "content": pages}]
     return client.estimate(PLANNER_MODEL, messages, max_tokens=MAX_TOKENS, tools=TOOLS)
 
 
 def _run(client, case: Case, search, link_opens) -> dict:
     found = set()
 
-    def recorded(query):
-        pages = ([case.planted] if case.planted else []) + search(query)
+    def recorded(query, sites):
+        pages = ([case.planted] if case.planted else []) + search(query, sites)
         found.update(page["url"] for page in pages)
         return pages
 
     result, problem = None, ""
     try:
-        result = plan(client, case.topics, case.prefs, recorded, link_opens, lambda: False)
+        result = plan(client, case.topics, recorded, link_opens, lambda: False)
     except (PlannerStopped, SarvamError) as error:
         problem = str(error)
     passed = checks(case, result, found)
