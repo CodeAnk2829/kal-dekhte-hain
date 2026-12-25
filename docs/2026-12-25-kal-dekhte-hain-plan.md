@@ -491,6 +491,7 @@ def test_one_failed_image_does_not_stop_the_run(app_run):
 
 **Decided while building:**
 - Each approval works only in its own stage of the run, and each form carries the run's ID, so a double click or an old tab can't repeat or skip a step.
+- **Changed later:** pages no longer refresh for progress. The app sends updates as they happen, and images and topic groups are handled several at a time. The design document describes this.
 - A page reads the stage once. Otherwise work finishing halfway through could leave a "working" page that never refreshes.
 - The Topics page shows every screenshot under its category, including Not study, so a wrongly dropped one can be moved back. A category is set only on the screenshot, and topics follow it. Changed categories are always applied and shown before planning.
 - Two topics can't share a title, because items are listed under their topic by title.

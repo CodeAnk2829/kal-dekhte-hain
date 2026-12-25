@@ -3,6 +3,7 @@
     uv run kal-agent
 """
 import calendar
+import json
 import re
 import secrets
 import subprocess
@@ -12,7 +13,7 @@ from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request
+from flask import Flask, Response, abort, redirect, render_template, request, stream_with_context
 from werkzeug.datastructures import MultiDict
 
 from ..apple.journal import MAX_ITEMS
@@ -30,6 +31,7 @@ from ..screenshots.reader import MAX_TOPIC
 from .local import protect, serve
 from .run import WORKING, Run, Services, last_added, undo_last
 
+HEARTBEAT = 15  # seconds. A quiet connection is checked this often, so a closed page is noticed.
 STEPS = {"folder": "Folder", "images": "Images", "topics": "Topics", "roadmap": "Roadmap", "done": "Done"}
 STEP_OF = {"choosing": "folder", "checking": "folder", "reading": "images", "planning": "topics"}
 
@@ -40,8 +42,8 @@ def create_app(services: Services, token: str) -> Flask:
     state = {"run": Run(services)}
     app.current_run = lambda: state["run"]
 
-    def page(run: Run):
-        stage = run.stage  # read once: background work can change it while the page is being made
+    def page(run: Run, stage: str = ""):
+        stage = stage or run.stage  # read once: background work can change it while the page is being made
         working = stage in WORKING
         notice = run.notice
         if not working:
@@ -63,11 +65,23 @@ def create_app(services: Services, token: str) -> Flask:
     def show():
         return page(state["run"])
 
-    @app.get("/working")
-    def working():
-        """Progress has its own address, so that the next step opens at the top instead of where this was scrolled to."""
+    @app.get("/events")
+    def events():
+        """Sends the progress page again each time something changes, until the next step is ready."""
         run = state["run"]
-        return page(run) if run.working else redirect("/")
+
+        def stream():
+            seen = -1
+            while (stage := run.stage) in WORKING:
+                latest = run.wait_for_change(seen, HEARTBEAT)
+                if latest == seen:
+                    yield ": still here\n\n"
+                elif (stage := run.stage) in WORKING:
+                    seen = latest
+                    yield f"event: page\ndata: {json.dumps(page(run, stage))}\n\n"
+            yield "event: next\ndata: null\n\n"
+
+        return Response(stream_with_context(stream()), mimetype="text/event-stream")
 
     @app.get("/image/<image_id>")
     def image(image_id):
@@ -181,15 +195,16 @@ def _details(run: Run, stage: str, services: Services) -> dict:
 
 def _rows(run: Run, stage: str) -> list[dict]:
     """Each image being checked or read, and how far it has got."""
-    position = run.progress[1]
     doing, finished = ("Checking", "Checked") if stage == "checking" else ("Reading", "Read")
     read = {result.image_id: result for result in list(run.results)}
     kept = read if stage == "reading" else dict(run.pictures)
+    busy, skipped = set(run.busy), {name for name, _ in list(run.skipped)}
     rows = []
-    for n, (image_id, name) in enumerate(run.queue):
-        state = doing if n == position else "Waiting" if n > position else finished if image_id in kept else "Skipped"
+    for image_id, name in run.queue:
+        state = (doing if image_id in busy else finished if image_id in kept
+                 else "Skipped" if name in skipped else "Waiting")
         result = read.get(image_id)
-        rows.append({"id": image_id, "state": state, "now": n == position, "shown": image_id in run.pictures,
+        rows.append({"id": image_id, "state": state, "now": image_id in busy, "shown": image_id in run.pictures,
                      "title": (result.topic or result.summary) if result else name,
                      "genre": result.genre if result else ""})
     return rows

@@ -27,7 +27,7 @@
   {% endif %}
   {{ m.skipped(run) }}
   <div class="decide">
-    <p><b class="ticked">of {{ run.pictures|length }} ticked</b>All {{ run.pictures|length }} would cost at most ₹{{ "%.2f"|format(most) }} before GST. Fewer cost less.</p>
+    <p><b class="ticked">of {{ run.pictures|length }} ticked</b>All {{ run.pictures|length }} should cost at most ₹{{ "%.2f"|format(most) }} before GST. Fewer cost less.</p>
     <button class="main">Send ticked images</button>
   </div>
 </form>

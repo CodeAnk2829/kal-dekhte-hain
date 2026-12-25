@@ -28,7 +28,7 @@
 <h2>Looking for resources</h2>
 <ul class="list searches">
   {% for query in searches|reverse %}
-  <li><b>{{ query }}</b>{% if loop.first and run.searching %}<em class="state now">Searching</em>{% else %}<em class="state ok">Searched</em>{% endif %}</li>
+  <li><b>{{ query }}</b>{% if loop.revindex0 in run.searching %}<em class="state now">Searching</em>{% else %}<em class="state ok">Searched</em>{% endif %}</li>
   {% endfor %}
 </ul>
 {% endif %}

@@ -136,6 +136,7 @@ Run these from this folder.
 2. Mark them on a page that stays on your Mac: `uv run python -m evals.reader.label`
 3. See the highest possible cost, sending nothing: `uv run python -m evals.reader.run --split dev`
 4. Send them to Sarvam and score the answers, using credits: add `--yes`
+5. To see whether sending 4 images in a call changes the scores, run it again with `--alone --yes`, which sends one at a time
 
 A random third is kept aside as `held` and should be run only once, at the end. Results are saved in `runs/reader/`, which Git also ignores.
 

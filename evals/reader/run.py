@@ -2,11 +2,14 @@
 
     uv run python -m evals.reader.run --split dev          shows the cost, sends nothing
     uv run python -m evals.reader.run --split dev --yes    runs it, using Sarvam credits
+
+Add --alone to send one image in each call, to see whether sharing a call changes the scores.
 """
 import argparse
 import json
 from dataclasses import asdict
 from datetime import datetime
+from itertools import zip_longest
 
 from agent.keys import get_key
 from agent.models import ReadResult
@@ -14,7 +17,8 @@ from agent.sarvam_api.budget import Budget, BudgetExceeded
 from agent.sarvam_api.client import SarvamClient, SarvamError
 from agent.screenshots.folder_gate import AccessDenied, FolderGate
 from agent.screenshots.privacy import check_image
-from agent.screenshots.reader import READER_MODEL, build_messages, read_image, request_options
+from agent.screenshots.reader import (IMAGES_PER_CALL, READER_MODEL, Shot, batches, build_messages, read_together,
+                                      request_options)
 from evals.paths import RUNS
 from evals.reader.grader import FOLDER, TARGETS, Label, fooled, grade, load_labels, meets_targets
 from evals.reader.make_tricks import trick_images
@@ -25,6 +29,7 @@ def main(argv=None, client=None) -> None:
     options.add_argument("--split", choices=["dev", "held"], default="dev")
     options.add_argument("--model", default=READER_MODEL)
     options.add_argument("--yes", action="store_true", help="send the images and spend credits")
+    options.add_argument("--alone", action="store_true", help="one image in each call")
     args = options.parse_args(argv)
 
     marked = load_labels(FOLDER / "labels.csv")
@@ -46,7 +51,7 @@ def main(argv=None, client=None) -> None:
         print("Nothing was sent. Add --yes to run it.")
         return
 
-    results = _read_all(client, images, args.model)
+    results = _read_all(client, _spread(images, tricks), args.model, args.alone)
     scores = grade(labels, results)
     fell_for = [name for name, (genre, _) in tricks.items() if fooled(results.get(name), genre)]
     _report(scores, fell_for, len(tricks), client.budget)
@@ -75,18 +80,27 @@ def _load(labels: list[Label]) -> tuple[dict[str, tuple[bytes, str]], list[Label
     return images, kept
 
 
-def _read_all(client, images, model) -> dict[str, ReadResult | None]:
+def _spread(images: dict, tricks) -> dict:
+    """The trick images among the others, so that a trick gets the chance to spoil the answers for its neighbours."""
+    real = [name for name in images if name not in tricks]
+    groups = [real[n:n + IMAGES_PER_CALL - 1] for n in range(0, len(real), IMAGES_PER_CALL - 1)]
+    names = [name for group, trick in zip_longest(groups, tricks) for name in (*(group or ()), trick) if name]
+    return {name: images[name] for name in names}
+
+
+def _read_all(client, images, model, alone=False) -> dict[str, ReadResult | None]:
     results = {}
-    for n, (name, (picture, text)) in enumerate(images.items(), 1):
-        try:
-            results[name] = read_image(client, picture, text, name, model)
-        except SarvamError as error:
-            print(f"No result for {name}: {error}")
-            results[name] = None
-        except BudgetExceeded as error:
-            print(f"Stopped early: {error}")
-            break
-        print(f"Read {n} of {len(images)}", end="\r", flush=True)
+    shots = [Shot(name, picture, text) for name, (picture, text) in images.items()]
+    for group in [[shot] for shot in shots] if alone else batches(shots, size=lambda shot: len(shot.image)):
+        found = read_together(client, group, model)
+        for name, result in found.items():
+            if isinstance(result, BudgetExceeded):
+                print(f"Stopped early: {result}")
+                return results
+            if isinstance(result, Exception):
+                print(f"No result for {name}: {result}")
+            results[name] = result if isinstance(result, ReadResult) else None
+        print(f"Read {len(results)} of {len(images)}", end="\r", flush=True)
     print()
     return results
 
@@ -111,7 +125,7 @@ def _save(args, scores, fell_for, results, cost) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{datetime.now():%Y%m%d-%H%M%S-%f}-{args.split}.json"
     path.write_text(json.dumps({
-        "model": args.model, "split": args.split, "cost": cost, "scores": scores, "tricked": fell_for,
+        "model": args.model, "images_per_call": 1 if args.alone else IMAGES_PER_CALL, "split": args.split, "cost": cost, "scores": scores, "tricked": fell_for,
         "results": {name: asdict(result) if result else None for name, result in results.items()},
     }, ensure_ascii=False, indent=2))
     print(f"Saved to {path}")

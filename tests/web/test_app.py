@@ -9,7 +9,8 @@ from agent.models import Step
 from agent.planning.planner import PlanResult
 from agent.planning.search import SearchBlocked
 from agent.sarvam_api.budget import BudgetExceeded
-from agent.sarvam_api.client import SarvamError
+from agent.sarvam_api.client import BadOutput, SarvamError
+from agent.web.run import CALLS_AT_ONCE
 from tests.web.fakes import FOUND, IMAGES, STUDY, AppRun
 
 
@@ -107,15 +108,37 @@ def test_one_failed_image_does_not_stop_the_run(app_run):
 
 
 def test_stops_early_when_sarvam_keeps_failing(tmp_path):
-    names = {f"{n}.png": SarvamError("bad key") for n in range(8)}
+    names = {f"{n}.png": SarvamError("bad key") for n in range(50)}
     app_run = AppRun(tmp_path, names)
-    assert "bad key" in app_run.go_to_topics(names) and len(app_run.client.read) == 3
+    page = app_run.go_to_topics(names)
+    assert "bad key" in page and "not sent" in page and app_run.client.reader_calls < 3 + CALLS_AT_ONCE
+
+
+def test_says_why_when_nothing_could_be_read(tmp_path):
+    app_run = AppRun(tmp_path, {"a.png": SarvamError("bad key")})
+    assert "bad key" in app_run.go_to_topics(["a.png"])
 
 
 def test_spending_limit_keeps_what_was_read(tmp_path):
-    app_run = AppRun(tmp_path, {"a.png": STUDY, "b.png": BudgetExceeded("run limit reached"), "c.png": STUDY})
-    page = app_run.go_to_topics(["a.png", "b.png", "c.png"])
-    assert "run limit reached" in page and len(app_run.client.read) <= 3
+    names = {f"{n}.png": STUDY for n in range(4)} | {f"{n}.png": BudgetExceeded("run limit reached") for n in range(4, 9)}
+    app_run = AppRun(tmp_path, names)
+    page = app_run.go_to_topics(names)
+    run = app_run.app.current_run()
+    assert "run limit reached" in page and len(run.results) + len(run.skipped) == 9
+
+
+def test_many_images_need_few_calls(tmp_path):
+    app_run = AppRun(tmp_path, {f"{n}.png": STUDY for n in range(20)})
+    app_run.go_to_topics([f"{n}.png" for n in range(20)])
+    assert app_run.client.reader_calls == 5 and len(app_run.app.current_run().results) == 20
+
+
+def test_calls_run_at_the_same_time_and_keep_the_order(tmp_path):
+    app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": f"Topic {n}"} for n in range(8)})
+    app_run.client.before_reply = threading.Barrier(2, timeout=5).wait  # opens only when two calls are waiting
+    app_run.go_to_topics([f"{n}.png" for n in range(8)])
+    run = app_run.app.current_run()
+    assert [r.image_id for r in run.results] == [image_id for image_id, _ in run.queue]
 
 
 def test_folder_access_ends_after_reading(app_run):
@@ -346,13 +369,13 @@ def test_stop_while_reading(app_run):
     app_run.browser.post("/images", data={"run": run_id, "image": ids})
     started.wait(5)
     working = app_run.browser.get("/").text
-    assert "Stop" in working and 'http-equiv="refresh"' in working
+    assert "Stop" in working and "data-live" in working
     app_run.browser.post("/stop", data={"run": run_id})
     assert app_run.app.current_run().has_folder_access is False
     go_on.set()
     assert "Stopped" in app_run.page
     app_run.app.current_run().wait()
-    assert len(app_run.client.read) == 1 and "Stopped" in app_run.page
+    assert app_run.client.reader_calls == 1 and app_run.app.current_run().results == [] and "Stopped" in app_run.page
 
 
 def test_stop_while_planning(app_run):
@@ -386,7 +409,7 @@ def test_text_from_images_and_pages_cannot_run(tmp_path):
     assert "<script" not in pages and "&lt;script&gt;" in pages
 
 
-def test_page_made_while_work_finishes_still_refreshes(app_run):
+def test_page_made_while_work_finishes_is_still_live(app_run):
     """The stage changes halfway through making the page."""
     run = app_run.app.current_run()
     run.stage = "planning"
@@ -396,7 +419,7 @@ def test_page_made_while_work_finishes_still_refreshes(app_run):
             run.stage = "stopped"
             return super().__iter__()
     run.progress = Changing(("Planning", 0, 0))
-    assert 'http-equiv="refresh"' in app_run.browser.get("/").text
+    assert "data-live" in app_run.browser.get("/").text
     assert "Stopped" in app_run.page
 
 
@@ -415,26 +438,33 @@ def test_spending_is_always_shown(app_run):
 
 # What each page shows
 
-def test_each_image_shows_its_own_progress(app_run):
-    """One is read, one is being read, one waits."""
+def states(page):
+    return re.findall(r'class="state[^"]*">([^<]+)<', page)
+
+
+def test_each_image_shows_its_own_progress(tmp_path, monkeypatch):
+    """With one call at a time: four are read, four are being read, one waits."""
+    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": f"Topic {n}"} for n in range(9)})
     app_run.pick_folder()
     seen = []
     app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
-    app_run.approve(["joke.png", "sql.png", "study.png"])  # read in the folder's order
-    names = app_run.client.read
-    states = [re.findall(r'class="state[^"]*">([^<]+)<', page) for page in seen]
-    assert states == [["Reading", "Waiting", "Waiting"], ["Read", "Reading", "Waiting"], ["Read", "Read", "Reading"]]
-    topic = {"study.png": "Consistent hashing", "sql.png": "Window functions", "joke.png": "A joke."}
-    assert topic[names[0]] in seen[1] and topic[names[1]] not in seen[1]
+    app_run.approve([f"{n}.png" for n in range(9)])
+    assert states(seen[0]) == ["Reading"] * 4 + ["Waiting"] * 5
+    assert states(seen[1]) == ["Read"] * 4 + ["Reading"] * 4 + ["Waiting"]
+    assert "4 of 9 images done" in seen[1]
+    read_first = app_run.client.read[0][0]
+    assert f"Topic {read_first}" in seen[1] and f"Topic {read_first}" not in seen[0]
 
 
-def test_unreadable_image_is_not_shown_as_read(app_run):
+def test_unreadable_image_is_not_shown_as_read(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    app_run = AppRun(tmp_path, {f"{n}.png": BadOutput("cut off") for n in range(5)})
     app_run.pick_folder()
     seen = []
     app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
-    app_run.approve(["broken.png", "joke.png", "sql.png", "study.png"])
-    after = seen[app_run.client.read.index("broken.png") + 1]
-    assert ">Skipped<" in after
+    app_run.approve([f"{n}.png" for n in range(5)])
+    assert states(seen[-1]) == ["Skipped"] * 4 + ["Reading"]
 
 
 def test_searches_are_listed_while_planning(app_run):
@@ -481,11 +511,53 @@ def test_roadmap_says_closed_topics_are_added_too(app_run):
     assert "in closed topics too" in page and 'class="ticked"' not in page
 
 
-def test_progress_page_hands_over_to_the_next_step(app_run):
+# Live updates
+
+def events(reply):
+    """Each update as (name, page)."""
+    return [(name, json.loads(data)) for name, data in re.findall(r"event: (\w+)\ndata: (.*)\n\n", reply.text)]
+
+
+def test_updates_arrive_without_asking_again(app_run):
+    """One request, opened while the first image is being read, brings every change and then the next step."""
+    app_run.pick_folder()
+    started, go_on = threading.Event(), threading.Event()
+    app_run.client.before_reply = lambda: (started.set(), go_on.wait(5))
+    run = app_run.app.current_run()
+    app_run.browser.post("/images", data={"run": run.id, "image": [app_run.image_id("study.png")]})
+    started.wait(5)
+    threading.Timer(0.1, go_on.set).start()
+    reply = app_run.browser.get("/events")
+    assert reply.mimetype == "text/event-stream"
+    found = events(reply)
+    assert found[-1][0] == "next" and {name for name, _ in found[:-1]} == {"page"}
+    assert "Reading" in states(found[0][1])
+    assert "http-equiv" not in found[0][1]
+
+
+def test_updates_keep_the_message_for_the_next_page(app_run):
+    app_run.pick_folder()
+    run = app_run.app.current_run()
+    run.notice = "Something to say"
+    assert events(app_run.browser.get("/events")) == [("next", None)]
+    assert "Something to say" in app_run.page
+
+
+def test_updates_are_private_and_only_our_script_can_run(app_run):
+    assert app_run.app.test_client().get("/events").status_code == 403
+    rules = app_run.browser.get("/").headers["Content-Security-Policy"]
+    assert "script-src 'self';" in rules and "connect-src 'self';" in rules
+    assert "unsafe-eval" not in rules and "script-src 'self' 'unsafe-inline'" not in rules
+    pages = app_run.browser.get("/").text + app_run.pick_folder()
+    assert re.findall(r"<script[^>]*>", pages) == []  # only the progress page needs it
+
+
+def test_text_from_images_cannot_run_in_an_update(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.web.run.CALLS_AT_ONCE", 1)
+    bad = "<img src=x onerror=alert(1)>\n\nevent: next"
+    app_run = AppRun(tmp_path, {f"{n}.png": {**STUDY, "topic": bad} for n in range(5)})
     app_run.pick_folder()
     seen = []
-    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/working"))
-    app_run.approve(["study.png"])
-    assert seen[0].status_code == 200 and "url=/working" in seen[0].text
-    after = app_run.browser.get("/working")
-    assert after.status_code == 302 and after.headers["Location"] == "/"
+    app_run.client.before_reply = lambda: seen.append(app_run.browser.get("/").text)
+    app_run.approve([f"{n}.png" for n in range(5)])
+    assert "&lt;img src=x" in seen[-1] and "<img src=x" not in seen[-1]

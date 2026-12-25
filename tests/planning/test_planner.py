@@ -1,9 +1,10 @@
 import json
+import threading
 
 import pytest
 
 from agent.models import Topic
-from agent.planning.planner import PlannerStopped, plan
+from agent.planning.planner import GROUPS_AT_ONCE, SEARCHES_AT_ONCE, PlannerStopped, plan
 from agent.planning.search import SearchBlocked, SearchError
 from agent.sarvam_api.budget import BudgetExceeded
 from agent.sarvam_api.client import BadOutput
@@ -222,12 +223,19 @@ def test_stop_button_and_budget_end_the_run():
         run(Scripted(BudgetExceeded("limit")))
 
 
-def test_stop_between_searches():
+def test_stop_during_searches_starts_no_more():
     searches = []
-    client = Scripted([look("a", "c1"), look("b", "c2")])
+    client = Scripted([look(f"q{n}", f"c{n}") for n in range(10)])
     with pytest.raises(PlannerStopped):
         run(client, search=lambda query, sites: searches.append(query) or [], should_stop=lambda: bool(searches))
-    assert searches == ["a"]
+    assert len(searches) <= SEARCHES_AT_ONCE and len(client.requests) == 1
+
+
+def test_searches_in_one_turn_run_at_the_same_time():
+    together = threading.Barrier(3, timeout=5)  # opens only when three are waiting
+    client = Scripted([look(f"q{n}", f"c{n}") for n in range(3)], [GOOD])
+    result = run(client, search=lambda query, sites: together.wait() is not None and [PAGE])
+    assert result.queries == ["q0", "q1", "q2"]
 
 
 def test_no_topics_costs_nothing():
@@ -243,7 +251,7 @@ class LimitedModel:
 
     def __init__(self, order=None, broken=(), error=BadOutput("cut off")):
         self.order, self.broken, self.error = order, set(broken), error
-        self.groups, self.calls = [], 0
+        self.groups, self.calls, self.before = [], 0, lambda ids: None
 
     def chat(self, model, messages, *, tools, **_):
         self.calls += 1
@@ -252,6 +260,7 @@ class LimitedModel:
             if isinstance(self.order, Exception):
                 raise self.order
             return Scripted([call("submit_order", {"topic_ids": ids if self.order is None else self.order})]).chat("", [])
+        self.before(ids)
         if len(ids) > 8 or self.broken & set(ids):
             raise self.error
         if messages[-1]["role"] != "tool":
@@ -288,11 +297,40 @@ def test_group_that_fails_does_not_lose_the_others():
     assert result.missing == ["t6", "t7", "t8", "t9", "t10"] and len(result.steps) == 24
 
 
+def test_groups_are_planned_at_the_same_time():
+    together, client = threading.Barrier(2, timeout=5), LimitedModel()
+    first_calls = set()
+
+    def before(ids):
+        if ids[0] not in first_calls:
+            first_calls.add(ids[0])
+            together.wait()
+    client.before = before
+    assert planned(run(client, topics=MANY[:10])) == [t.id for t in MANY[:10]]
+
+
 def test_running_out_of_money_keeps_what_is_done():
     client = LimitedModel(broken=["t7"], error=BudgetExceeded("limit"))
+    done = threading.Event()
+    client.before = lambda ids: done.wait(5) if "t7" in ids else None
+    real = client.chat
+
+    def chat(*args, **options):
+        reply = real(*args, **options)
+        if client.groups:
+            done.set()
+        return reply
+    client.chat = chat
     result = run(client, topics=MANY)
-    assert planned(result) == ["t1", "t2", "t3", "t4", "t5"] and len(result.missing) == 24
-    assert len(client.groups) == 1  # nothing more was tried
+    assert planned(result)[:5] == ["t1", "t2", "t3", "t4", "t5"] and {"t6", "t7"} <= set(result.missing)
+    assert len(result.steps) + len(result.missing) == len(MANY) and result.problem == "limit"
+
+
+def test_no_new_group_starts_after_the_money_runs_out():
+    client = LimitedModel(broken=[t.id for t in MANY], error=BudgetExceeded("limit"))
+    with pytest.raises(BudgetExceeded):
+        run(client, topics=MANY)
+    assert client.calls <= 1 + GROUPS_AT_ONCE
 
 
 def test_nothing_planned_is_an_error():
@@ -303,11 +341,11 @@ def test_nothing_planned_is_an_error():
 def test_stop_during_many_topics_ends_the_run():
     client = LimitedModel()
     with pytest.raises(PlannerStopped):
-        run(client, topics=MANY, should_stop=lambda: len(client.groups) == 2)
-    assert len(client.groups) == 2
+        run(client, topics=MANY, should_stop=lambda: len(client.groups) >= 1)
+    assert len(client.groups) <= GROUPS_AT_ONCE
 
 
 def test_progress_counts_topics():
     seen = []
     plan(LimitedModel(), MANY[:12], lambda q, s: [PAGE], lambda url: True, lambda: False, lambda *p: seen.append(p))
-    assert seen == [(0, 12), (5, 12), (10, 12)]
+    assert seen[0] == (0, 12) and seen[-1] == (12, 12) and seen == sorted(seen) and len(seen) == 4
