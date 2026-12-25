@@ -1,0 +1,26 @@
+[project]
+name = "kal-agent"
+version = "0.1.0"
+description = "Turns saved screenshots into a dated study roadmap"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.136.0",
+    "kal-core",
+    "pyobjc-framework-eventkit>=13.1",
+    "pyobjc-framework-vision>=13.1",
+    "uvicorn>=0.40.0",
+]
+
+[project.scripts]
+kal-agent = "local_app.web.app:main"
+
+[build-system]
+requires = ["uv_build>=0.11.14,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "local_app"
+
+[tool.uv.sources]
+kal-core = { workspace = true }

@@ -5,7 +5,7 @@ import pytest
 
 from agent.models import ReadResult
 from agent.sarvam_api.client import ChatResult
-from agent.screenshots.privacy import check_image
+from local_app.platforms.macos.text import check_image
 from evals.reader import run
 from evals.reader.grader import Label, fooled, grade, meets_targets
 from evals.reader.make_tricks import TRICKS, trick_images

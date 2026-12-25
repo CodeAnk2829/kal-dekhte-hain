@@ -1,5 +1,5 @@
 from agent.screenshots.folder_gate import FolderGate
-from agent.screenshots.privacy import check_image
+from local_app.platforms.macos.text import check_image
 from evals.paths import CASES
 from evals.reader.make_demo import PRIVATE, TRICK, demo_images
 

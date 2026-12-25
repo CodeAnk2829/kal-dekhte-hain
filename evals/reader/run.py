@@ -11,12 +11,12 @@ from dataclasses import asdict
 from datetime import datetime
 from itertools import zip_longest
 
-from agent.keys import get_key
+from local_app.platforms.macos.keychain import get_key
 from agent.models import ReadResult
 from agent.sarvam_api.budget import Budget, BudgetExceeded
 from agent.sarvam_api.client import SarvamClient, SarvamError
 from agent.screenshots.folder_gate import AccessDenied, FolderGate
-from agent.screenshots.privacy import check_image
+from local_app.platforms.macos.text import check_image
 from agent.screenshots.reader import (IMAGES_PER_CALL, READER_MODEL, Shot, batches, build_messages, read_together,
                                       request_options)
 from evals.paths import RUNS

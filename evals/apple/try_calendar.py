@@ -4,9 +4,10 @@ Run it from the Terminal app: uv run python -m evals.apple.try_calendar
 """
 from datetime import datetime, timedelta
 
-from agent.apple.items import make_items
-from agent.apple.journal import undo, write_items
-from agent.apple.store import NAME, AppleStore, StoreError
+from agent.calendar.items import make_items
+from agent.calendar.journal import undo, write_items
+from agent.calendar.store import StoreError
+from local_app.platforms.macos.calendar import NAME, AppleStore
 from agent.models import Resource, Schedule, Session, Step, Topic
 from evals.paths import RUNS
 

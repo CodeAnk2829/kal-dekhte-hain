@@ -30,6 +30,8 @@
 
 ## File Structure
 
+This is how the project was first built. `src/agent/` has since been split into `packages/core/` and `apps/local/`. The README shows where things are now.
+
 ```
 kal-dekhte-hain/
   README.md          setup, how to run, results

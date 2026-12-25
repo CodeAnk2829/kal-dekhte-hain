@@ -9,7 +9,7 @@ import math
 from dataclasses import asdict
 from datetime import datetime
 
-from agent.keys import get_key
+from local_app.platforms.macos.keychain import get_key
 from agent.planning import links
 from agent.planning import search as web
 from agent.planning.planner import (

@@ -1,5 +1,6 @@
+# The whole project. Each app and package has its own pyproject.toml.
 [project]
-name = "kal-agent"
+name = "kal-dekhte-hain"
 version = "0.1.0"
 description = "Turns saved screenshots into a dated study roadmap"
 readme = "README.md"
@@ -7,28 +8,25 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
-    "flask>=3.1.3",
-    "httpx>=0.29.0",
-    "pillow>=13.0.0",
-    "pillow-heif>=1.9.0",
-    "pyobjc-framework-eventkit>=13.1",
-    "pyobjc-framework-vision>=13.1",
+    "kal-agent",
+    "kal-core",
 ]
-
-[project.scripts]
-kal-agent = "agent.web.app:main"
-
-[build-system]
-requires = ["uv_build>=0.11.14,<0.12.0"]
-build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-name = "agent"
 
 [dependency-groups]
 dev = [
+    "jinja2>=3.1.6",
     "pytest>=9.2.0",
 ]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/local", "packages/core"]
+
+[tool.uv.sources]
+kal-agent = { workspace = true }
+kal-core = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

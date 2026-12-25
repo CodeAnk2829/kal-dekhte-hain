@@ -1,5 +1,5 @@
 """Where the evals keep things."""
-from agent.paths import CACHE, ROOT, RUNS
+from local_app.paths import CACHE, ROOT, RUNS
 
 CASES = ROOT / "evals" / "cases"
 
