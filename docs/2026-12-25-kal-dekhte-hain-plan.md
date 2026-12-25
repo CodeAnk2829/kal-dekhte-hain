@@ -389,7 +389,7 @@ def test_stop_button_ends_the_loop(scripted):
 - `write_items(items, approved_keys: set[str], store, journal: Path) -> list[str]`, `undo(store, journal: Path) -> int`
 - `AppleStore` with `create(item: Item) -> str`, `delete(kind: str, id: str) -> None`; exception `AccessNotGranted`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 def test_writes_only_approved(store, journal):
@@ -415,8 +415,10 @@ def test_refuses_more_than_60(store, journal):
     assert store.items == {}
 ```
 
-- [ ] **Step 2:** Run, expect FAIL. Implement, saving the journal after every created item. `AppleStore` uses the route proven in Task 1 and only the list and calendar named "Study Roadmap". Run, expect PASS.
-- [ ] **Step 3:** By hand: write one reminder and one event, see them in the apps, undo, see them gone. Commit `feat: add and undo reminders and events`.
+- [x] **Step 2:** Run, expect FAIL. Implement, saving the journal after every created item. `AppleStore` uses the route proven in Task 1 and only the list and calendar named "Study Roadmap". Run, expect PASS.
+- [ ] **Step 3:** By hand, from Terminal with `uv run python evals/try_calendar.py`: write one reminder and one event, see them in the apps, undo, see them gone. Commit `feat: add and undo reminders and events`.
+
+**Decided while building:** use one journal file for each run, since the 60 limit and undo both work on one journal. `delete` returns whether the item was still there. Undo leaves alone anything the user moved to another calendar, and keeps the empty "Study Roadmap" calendar and list. All problems are a `StoreError` (`AccessNotGranted` and `JournalDamaged` are kinds of it) with a message Task 9 can show; too many items is a `ValueError`. The reminder is due when the topic's last session ends, with an alert; events have no alert set by us.
 
 ---
 
