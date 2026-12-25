@@ -29,6 +29,7 @@ main.wide { max-width: 1160px }
 .small { font-size: 14px; color: var(--quiet) }
 .hidden { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 :focus-visible { outline: 3px solid #8ea6f0; outline-offset: 2px }
+h1:focus { outline: none } /* focused when a new page opens, so a screen reader starts there */
 
 /* Header */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; min-height: 68px; padding: 10px 32px; background: var(--sheet); border-bottom: 1px solid var(--line) }
@@ -84,7 +85,7 @@ summary { cursor: pointer }
 .opening { display: grid; grid-template-columns: 1fr 224px; gap: 72px; align-items: center; padding: 28px 0 24px }
 .opening h1 { font-size: 40px; line-height: 1.12; margin-bottom: 16px }
 .opening p { font-size: 18px; color: var(--quiet) }
-.opening form { margin: 28px 0 20px }
+.opening .pick { margin: 28px 0 20px }
 .opening .small { font-size: 14px; max-width: 52ch }
 .leaf { background: var(--sheet); border-radius: 28px; overflow: hidden; text-align: center; box-shadow: 0 1px 2px rgb(31 41 55 / .08), 0 18px 40px -12px rgb(31 41 55 / .2) }
 .leaf p { margin: 0; max-width: none; padding: 9px 0; font-size: 18px; font-weight: 600; color: #fff; background: var(--blue) }
@@ -120,9 +121,6 @@ progress:indeterminate::-webkit-progress-bar { background: none }
 .state.now { color: var(--blue-dark); font-weight: 600 }
 
 /* Images */
-.counts { counter-reset: ticked }
-/* Only for boxes that are always shown: browsers skip counters inside a closed <details>. */
-.counts [name=image]:checked, .counts [name=keep]:checked { counter-increment: ticked }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px }
 .tiles li { background: var(--sheet); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; transition: box-shadow .15s }
 .tiles li:has(:checked) { box-shadow: 0 0 0 2px var(--blue) }
@@ -146,7 +144,6 @@ progress:indeterminate::-webkit-progress-bar { background: none }
           background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px -8px rgb(31 41 55 / .22) }
 .decide p { margin: 0; font-size: 14px; color: var(--quiet); max-width: 76ch }
 .decide b { display: block; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums }
-.ticked::before { content: counter(ticked) " " }
 .decide button { flex: none }
 
 /* Topics */
@@ -211,8 +208,7 @@ caption { text-align: left; font-size: 19px; font-weight: 600; padding: 0 0 10px
 .plan details > :not(summary) { margin-left: 37px; margin-right: 16px }
 .plan details > p { margin-bottom: 12px }
 .links li { margin-bottom: 10px; font-size: 15px }
-.plan summary em { display: none; font-style: normal; font-weight: 500; color: #8a4b00 }
-.plan li:not(:has([name=item]:checked)) summary em { display: inline }
+.plan summary em { font-style: normal; font-weight: 500; color: #8a4b00 }
 .links span { font-size: 13px; color: var(--quiet); overflow-wrap: anywhere }
 .items { border-top: 1px solid var(--line); padding: 10px 0 14px; display: grid; gap: 8px }
 .items label { display: flex; gap: 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer }

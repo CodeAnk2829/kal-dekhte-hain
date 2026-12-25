@@ -1,6 +1,5 @@
 """The whole app with made-up services: no network, no credits, no real calendar."""
 import hashlib
-import html
 import json
 import re
 import time
@@ -9,7 +8,7 @@ from datetime import datetime
 from agent.sarvam_api.client import BadOutput, ChatResult
 from local_app.web.app import create_app
 from agent.run import Services
-from tests.helpers import call, look, picture
+from tests.helpers import browser, call, look, picture
 
 NOW = datetime(2027, 1, 1, 9)
 FOUND = "https://site.example/found"
@@ -83,7 +82,7 @@ class FakeStore:
 
 
 class AppRun:
-    """Uses the app the way a person does: loads a page, then sends its form."""
+    """Uses the app the way its pages do: loads the state, then sends what was chosen."""
 
     def __init__(self, tmp_path, images=IMAGES):
         self.folder = tmp_path / "shots"
@@ -100,7 +99,7 @@ class AppRun:
             make_search=lambda: self._search, link_opens=lambda url: True, make_store=lambda: self.store,
             runs=tmp_path / "runs", now=lambda: NOW)
         self.app = create_app(self.services, "secret")
-        self.browser = self.app.test_client()
+        self.browser = browser(self.app)
         self.browser.get("/?token=secret")
 
     def _check(self, data):
@@ -112,57 +111,64 @@ class AppRun:
         return [{"title": "Found page", "url": FOUND, "content": "text"}]
 
     @property
-    def page(self):
-        """The current page, once any work has finished."""
+    def run(self):
+        return self.app.state.run
+
+    @property
+    def now(self):
+        """What is shown at this moment, even while work is going on."""
+        return self.browser.get("/api/state").json()
+
+    @property
+    def state(self):
+        """What is shown once any work has finished."""
         for _ in range(400):
-            shown = self.browser.get("/").text
-            if "data-live" not in shown:
+            if (shown := self.now)["page"]["kind"] != "working":
                 return shown
             time.sleep(0.01)
         raise AssertionError("still working")
 
-    def send(self, path, **form):
-        run_id = re.search(r'name="run" value="([^"]+)"', self.browser.get("/").text)
-        self.browser.post(path, data={"run": run_id[1] if run_id else "", **form})
-        return self.page
+    @property
+    def page(self):
+        return self.state["page"]
 
-    def boxes(self, name):
-        """value -> ticked, for each tick box with this name."""
-        found = {}
-        for tag in re.findall(r"<input[^>]*>", self.page):
-            if f'name="{name}"' in tag and 'type="checkbox"' in tag:
-                found[re.search(r'value="([^"]*)"', tag)[1]] = " checked" in tag
-        return found
+    @property
+    def notice(self):
+        return self.state["notice"]
+
+    def post(self, action, **sent):
+        """Sends at once, without waiting for the work it starts."""
+        return self.browser.post(f"/api/{action}", json={"run": self.run.id, **sent})
+
+    def send(self, action, **sent):
+        reply = self.post(action, **sent)
+        assert reply.status_code == 200, reply.text
+        return self.page
 
     def image_id(self, name):
         return hashlib.sha256((self.folder / name).read_bytes()).hexdigest()[:16]
 
-    def ticked(self, name):
-        return self.boxes("image")[self.image_id(name)]
-
     def pick_folder(self):
-        return self.send("/folder")
+        return self.send("folder")
 
     def approve(self, names):
-        return self.send("/images", image=[self.image_id(name) for name in names])
+        return self.send("images", images=[self.image_id(name) for name in names])
 
-    def topic_form(self, **changes):
-        form = {"keep": ["t1"], "title-t1": "Consistent hashing",
-                "start": "2027-01-04", "deadline": "2027-01-31", "days": ["0", "2", "4"], "start_time": "19:00",
-                "session_minutes": "60", "hours_per_week": "3"}
-        return form | changes
+    def topic_form(self, keep=("t1",), titles=None, categories=None, move=False, **when):
+        return {"keep": list(keep), "titles": {"t1": "Consistent hashing"} | (titles or {}),
+                "categories": {self.image_id(name): genre for name, genre in (categories or {}).items()}, "move": move,
+                "when": {"start": "2027-01-04", "deadline": "2027-01-31", "days": [0, 2, 4], "start_time": "19:00",
+                         "session_minutes": "60", "hours_per_week": "3"} | when}
+
+    def plan(self, **changes):
+        return self.send("topics", form=self.topic_form(**changes))
+
+    def move(self, categories, **changes):
+        return self.plan(categories=categories, move=True, **changes)
 
     def sorted_as(self):
-        """file name -> the category chosen for it on the topics page."""
-        found = {}
-        for image_id, options in re.findall(r'<select name="category-([^"]+)">(.*?)</select>', self.page, re.S):
-            name = next(p.name for p in self.app.current_run().pictures.values() if p.id == image_id)
-            found[name] = html.unescape(re.search(r"<option selected>([^<]+)", options)[1])
-        return found
-
-    def move(self, categories, button="move", **changes):
-        chosen = {f"category-{self.image_id(name)}": category for name, category in categories.items()}
-        return self.send("/topics", **self.topic_form(**changes), **chosen, **({button: "yes"} if button else {}))
+        """file name -> its category on the topics page."""
+        return {shot["name"]: shot["genre"] for shot in self.page["screenshots"]}
 
     def go_to_topics(self, names=("study.png",)):
         self.pick_folder()
@@ -170,7 +176,11 @@ class AppRun:
 
     def go_to_roadmap(self, **changes):
         self.go_to_topics()
-        return self.send("/topics", **self.topic_form(**changes))
+        return self.plan(**changes)
+
+    def boxes(self):
+        """key -> ticked, for each item on the roadmap."""
+        return {item["key"]: item["ticked"] for step in self.page["fits"] for item in step["items"]}
 
     def add_items(self, keys=None):
-        return self.send("/items", item=list(self.boxes("item")) if keys is None else keys)
+        return self.send("items", items=list(self.boxes()) if keys is None else keys)

@@ -9,16 +9,19 @@ import os
 import random
 import secrets
 from pathlib import Path
+from urllib.parse import parse_qs
 
-from flask import Flask, abort, redirect, render_template_string, request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from jinja2 import Environment
 
 from agent.models import GENRES, NOT_STUDY
 from agent.screenshots.folder_gate import AccessDenied, FolderGate
 from agent.screenshots.reader import prepare_image
-from local_app.web.local import protect, serve
+from local_app.web.local import new_app, protect, serve
 from evals.reader.grader import FOLDER, Label, load_labels
 
-PAGE = """<!doctype html>
+PAGE = Environment(autoescape=True).from_string("""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mark screenshots</title>
 <style>
@@ -59,7 +62,7 @@ PAGE = """<!doctype html>
   </form>
   <img src="/image/{{ index }}" alt="Screenshot {{ index + 1 }}">
 {% endif %}
-</html>"""
+</html>""")
 
 
 def assign_splits(names: list[str], rng: random.Random, existing: dict[str, str] | None = None) -> dict[str, str]:
@@ -80,8 +83,8 @@ def save_labels(path: Path, labels: list[Label]) -> None:
     os.replace(draft, path)
 
 
-def create_app(folder: Path, token: str, rng: random.Random) -> Flask:
-    app = Flask(__name__)
+def create_app(folder: Path, token: str, rng: random.Random) -> FastAPI:
+    app = new_app()
     protect(app, token, "marking")
     gate = FolderGate(folder)
     names = sorted(image.name for image in gate.list_images())
@@ -91,38 +94,41 @@ def create_app(folder: Path, token: str, rng: random.Random) -> Flask:
 
     def show(index: int | None):
         chosen = labels.get(names[index]) if index is not None else None
-        return render_template_string(
-            PAGE, index=index, total=len(names), done=sum(name in labels for name in names), folder=folder,
-            genres=GENRES, not_study=NOT_STUDY, chosen=chosen.genre if chosen else None)
+        return HTMLResponse(PAGE.render(
+            index=index, total=len(names), done=sum(name in labels for name in names), folder=folder,
+            genres=GENRES, not_study=NOT_STUDY, chosen=chosen.genre if chosen else None))
+
+    def check(index: int) -> None:
+        if not 0 <= index < len(names):
+            raise HTTPException(404)
 
     @app.get("/")
     def start():
         unmarked = next((n for n, name in enumerate(names) if name not in labels), None)
-        return show(None) if unmarked is None else redirect(f"/show/{unmarked}")
+        return show(None) if unmarked is None else RedirectResponse(f"/show/{unmarked}", 302)
 
-    @app.get("/show/<int:index>")
-    def show_one(index):
-        return show(index) if index < len(names) else abort(404)
+    @app.get("/show/{index}")
+    def show_one(index: int):
+        check(index)
+        return show(index)
 
-    @app.get("/image/<int:index>")
-    def image(index):
-        if index >= len(names):
-            abort(404)
+    @app.get("/image/{index}")
+    def image(index: int):
+        check(index)
         try:
-            return prepare_image(gate.read_bytes(names[index])), {"Content-Type": "image/jpeg"}
+            return Response(prepare_image(gate.read_bytes(names[index])), media_type="image/jpeg")
         except (AccessDenied, ValueError):
-            abort(404)
+            raise HTTPException(404) from None
 
-    @app.post("/mark/<int:index>")
-    def mark(index):
-        genre = request.form.get("genre")
-        if index >= len(names):
-            abort(404)
+    @app.post("/mark/{index}")
+    async def mark(index: int, request: Request):
+        check(index)
+        genre = parse_qs((await request.body()).decode()).get("genre", [""])[0]
         if genre not in GENRES:
-            abort(400)
+            raise HTTPException(400)
         labels[names[index]] = Label(names[index], genre, splits[names[index]])
         save_labels(path, list(labels.values()))
-        return redirect(f"/show/{index + 1}" if index + 1 < len(names) else "/")
+        return RedirectResponse(f"/show/{index + 1}" if index + 1 < len(names) else "/", 302)
 
     return app
 

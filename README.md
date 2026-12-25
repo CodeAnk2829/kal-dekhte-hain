@@ -128,13 +128,29 @@ A later run planned 25 made-up topics at once: 23 had a well-known source, all 2
 | `packages/core/src/agent/planning/` | Searches the web, checks links, plans the roadmap, sets the dates |
 | `packages/core/src/agent/calendar/` | Turns the plan into items, records what was added, and undoes it |
 | `apps/local/` | The app you run on your computer |
-| `apps/local/src/local_app/web/` | The pages where you approve each step, shown only on your Mac |
+| `apps/local/src/local_app/web/` | The server on your Mac (FastAPI). It checks every request and sends the pages what to show |
+| `packages/ui/` | The pages where you approve each step (React and TypeScript) |
 | `apps/local/src/local_app/platforms/macos/` | Folder picker, text recognition, Keychain, Reminders and Calendar |
 | `evals/` | Measures how good the reader and planner are |
 | `tests/` | Checks the code, with no network and no credits |
 | `docs/` | [User guide](docs/user-guide.md), [design](docs/2026-12-25-kal-dekhte-hain-design.md) and [build plan](docs/2026-12-25-kal-dekhte-hain-plan.md) |
 
 Apps can use `packages/core`, but it never uses an app, a web framework or anything that works only on a Mac. A test checks this.
+
+## Change the pages
+
+You need [Node](https://nodejs.org) 26 or newer only for this. The built pages are kept in Git, so running the app doesn't need it.
+
+```bash
+cd packages/ui
+npm install
+npm test
+npm run build
+```
+
+`npm run build` puts the pages where the app finds them, so commit those files too. While you work, `npm run watch` builds after each change; reload the page to see it.
+
+If you change what the server sends, in `apps/local/src/local_app/web/state.py`, run `uv run python -m local_app.web.types` to update the types the pages use.
 
 ## Test the screenshot reader
 

@@ -2,11 +2,17 @@
 import io
 import json
 
+from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 from agent.sarvam_api.client import ChatResult
 
 SYSTEM_FONT = "/System/Library/Fonts/SFNS.ttf"  # has a rupee sign, unlike Pillow's own font
+
+
+def browser(app):
+    """Visits an app at its own address, without following redirects by itself."""
+    return TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
 
 
 def picture(text, *, dark=False, size=34, kind="PNG"):
