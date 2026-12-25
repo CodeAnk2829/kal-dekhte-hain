@@ -141,7 +141,7 @@ aside a:hover { text-decoration: underline }
 .stolen { opacity: 0 }
 body { position: relative }
 .robot-room { position: absolute; inset: 0; z-index: 5; overflow: clip; pointer-events: none }
-.robot-body, .robot-hide { pointer-events: auto }
+.robot-body { pointer-events: auto }
 .robot { position: absolute; left: 0; top: 0; width: 0; height: 0; --scale: 1 }
 .robot canvas { position: absolute; left: calc(-100px * var(--scale)); top: calc(-134px * var(--scale)); width: calc(200px * var(--scale)); height: calc(200px * var(--scale)); max-width: none; pointer-events: none; transform-origin: 50% 40%; transform: rotate(calc(var(--spin, 0rad) + var(--swing, 0rad) * .35)) }
 .robot-shade { position: absolute; left: calc(-48px * var(--scale)); top: calc(-7px * var(--scale)); width: calc(96px * var(--scale)); height: calc(18px * var(--scale)); background: radial-gradient(closest-side, rgb(13 28 84 / .42), transparent); transition: opacity .15s }
@@ -157,10 +157,6 @@ body { position: relative }
 .right p { transform-origin: 0 50% } .right p::after { right: auto; left: -4px }
 .robot-talk em { font-style: normal; font-weight: 600 }
 @keyframes talk { from { opacity: 0; transform: scale(.85) } }
-.robot-hide { position: absolute; left: calc(44px * var(--scale)); top: calc(-128px * var(--scale)); width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; cursor: pointer; opacity: 0; transition: opacity .2s }
-.robot:hover .robot-hide, .robot:focus-within .robot-hide { opacity: 1 }
-@media (hover: none) { .robot-hide { opacity: .8; scale: .85 } }
-.robot-back { margin-top: 14px; font: inherit; font-size: 15px; color: #fff; background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 @media print { .robot { display: none } }
 
 @media (max-width: 980px) {
