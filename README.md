@@ -46,6 +46,8 @@ The privacy check can miss things, and it can't recognise private chats, so look
 
 ## Setup
 
+New to Terminal, or want each page explained? Follow the [user guide](docs/user-guide.md).
+
 You need a Mac, [uv](https://docs.astral.sh/uv/), a [Sarvam](https://dashboard.sarvam.ai) API key with credits, and a free [Tavily](https://tavily.com) API key for web search. It was built and tried on macOS 27.2.1.
 
 1. Store your API keys in the Mac's Keychain. Each command asks for the key without showing it.
@@ -115,7 +117,7 @@ The marks were corrected after seeing the model's answers, and only one screensh
 | `src/agent/web/` | The pages where you approve each step, shown only on your Mac |
 | `evals/` | Measures how good the reader and planner are |
 | `tests/` | Checks the code, with no network and no credits |
-| `docs/` | [Design](docs/2026-12-25-kal-dekhte-hain-design.md) and [build plan](docs/2026-12-25-kal-dekhte-hain-plan.md) |
+| `docs/` | [User guide](docs/user-guide.md), [design](docs/2026-12-25-kal-dekhte-hain-design.md) and [build plan](docs/2026-12-25-kal-dekhte-hain-plan.md) |
 
 ## Test the screenshot reader
 
