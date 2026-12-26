@@ -168,6 +168,87 @@ test("topics that don't fit are listed, with nothing to add", async () => {
   expect(screen.queryByRole("button", { name: "Add ticked items" })).toBeNull();
 });
 
+// Screenshots and their details
+
+const fact = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling!.textContent;
+const titles = () => [...document.querySelectorAll(".shots b")].map((title) => title.textContent);
+const shotTitle = () => screen.getByRole("heading", { level: 2 });
+
+test("each screenshot opens to its details, and closes to where it was", async () => {
+  const user = await open(roadmap);
+  await user.click(screen.getByRole("tab", { name: "Screenshots (4)" }));
+  expect(titles()).toEqual(["Hash rings", "SQL", "SQL", "A joke"]);
+  await user.click(screen.getByRole("button", { name: /^Hash rings/ }));
+  expect(document.activeElement).toBe(shotTitle());
+  expect(screen.getByText("About Hash rings.")).toBeTruthy();
+  expect(["Saved", "Posted by", "Study", "Goal"].map(fact)).toEqual(
+    ["Thu 24 December 2026", "Author a", "Mon 4 Jan, 1.5 hours", "Explain Hash rings."]);
+  expect(screen.getByRole("link", { name: "A guide" }).getAttribute("href")).toBe("https://site.example/guide");
+  expect(screen.queryByText("Also saved on this topic")).toBeNull();
+  await click(user, "All screenshots");
+  expect(document.activeElement?.getAttribute("data-shot")).toBe("a");
+});
+
+test("arrow keys and Escape move through the screenshots of one category", async () => {
+  const user = await open(roadmap);
+  await user.click(screen.getByRole("tab", { name: /Screenshots/ }));
+  await click(user, "Data 3");
+  expect(titles()).toEqual(["Hash rings", "SQL", "SQL"]);
+  await user.click(screen.getByRole("button", { name: /^Hash rings/ }));
+  await user.keyboard("{ArrowLeft}{ArrowRight}");
+  expect(screen.getByText("2 of 3")).toBeTruthy();
+  await click(user, "Saved Fri 25 Dec"); // the other one on the same topic
+  expect(screen.getByText("3 of 3")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled).toBe(true);
+  await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+  expect(screen.getByText("3 of 3")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(titles()).toHaveLength(3);
+});
+
+test("a screenshot outside the plan says so, and a link in it can't be clicked", async () => {
+  const user = await open(roadmap);
+  await user.click(screen.getByRole("tab", { name: /Screenshots/ }));
+  await user.click(screen.getByRole("button", { name: /^A joke.*Check this one$/ }));
+  expect(screen.getByText(/wasn't fully sure it belongs in Not study/)).toBeTruthy();
+  expect([fact("Study"), fact("Link in post")]).toEqual(["Not in your roadmap", "https://evil.example/x"]);
+  expect(screen.queryByText("Resources")).toBeNull();
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/image/d"]);
+});
+
+test("the plan opens its screenshots, and ticks survive changing tabs", async () => {
+  const user = await open(roadmap);
+  await user.click(screen.getAllByRole("checkbox", { hidden: true })[0]!);
+  await click(user, "Author a, Thu 24 Dec");
+  expect(shotTitle().textContent).toBe("Hash rings");
+  screen.getByRole("tab", { name: /Screenshots/ }).focus();
+  await user.keyboard("{ArrowLeft}");
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Plan" }));
+  await click(user, "Add ticked items");
+  expect(sent[0]!.body.items).toEqual(["r4", "e6", "r6"]);
+});
+
+test("a topic without dates still shows its resources", async () => {
+  const step = { ...roadmap.fits[0]!, first: null, last: null, items: [] };
+  const user = await open({ ...roadmap, fits: [], months: [], left_out: [step] });
+  await user.click(screen.getByRole("tab", { name: /Screenshots/ }));
+  await user.click(screen.getByRole("button", { name: /^Hash rings/ }));
+  expect(fact("Study")).toBe("No dates yet, 1.5 hours");
+  expect(screen.getByRole("link", { name: "A guide" })).toBeTruthy();
+});
+
+test("the last page shows what is really in the calendar", async () => {
+  const user = await open(done);
+  await user.click(screen.getByRole("button", { name: /^Hash rings/ }));
+  expect(fact("Study")).toBe("Mon 4 Jan, 1 session");
+  await user.keyboard("{ArrowRight}");
+  expect(fact("Study")).toBe("Not in your calendar");
+  cleanup();
+  const again = await open({ ...done, added: 0 });
+  await again.click(screen.getByRole("button", { name: /^Hash rings/ }));
+  expect(fact("Study")).toBe("Not in your calendar");
+});
+
 // Done and stopped
 
 test("done says what was added and what wasn't", async () => {

@@ -52,6 +52,7 @@ class Services:
 class Picture:
     id: str
     name: str
+    saved: datetime
     text: str  # read on this Mac
     reasons: list[str]  # why it looks private
     jpeg: bytes  # what would be sent
@@ -149,7 +150,8 @@ class Run:
         results = []
         for result in self.results:
             genre = genres.get(result.image_id, result.genre)
-            results.append(replace(result, genre=genre, is_study=genre != NOT_STUDY,
+            sure = result.confidence if genre == result.genre else 1.0  # the user's own choice
+            results.append(replace(result, genre=genre, is_study=genre != NOT_STUDY, confidence=sure,
                                    topic=title_of.get(result.image_id, result.topic)))
         with self._lock:
             if self.stage == "topics":
@@ -214,7 +216,7 @@ class Run:
                 except (AccessDenied, ValueError) as error:
                     self.skipped.append((ref.name, str(error)))
                     continue
-                self.pictures[ref.id] = Picture(ref.id, ref.name, text, reasons, jpeg, cost,
+                self.pictures[ref.id] = Picture(ref.id, ref.name, ref.saved, text, reasons, jpeg, cost,
                                                 make_preview(jpeg))
         except (AccessDenied, SarvamError) as error:
             self._tell("")

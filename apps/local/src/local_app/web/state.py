@@ -12,10 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent.calendar.items import topic_of
 from agent.calendar.journal import MAX_ITEMS
-from agent.models import GENRES, Topic
+from agent.models import GENRES, ReadResult, Topic
 from agent.run import WORKING, Run, Services, last_added
 from agent.sarvam_api.budget import BudgetExceeded
 from agent.screenshots.reader import MAX_TOPIC
+
+SURE = 1.0  # gemma4 says this for nearly every image, right or wrong, so anything less is worth a look
 
 
 class Strict(BaseModel):
@@ -160,6 +162,19 @@ class PlanStep(Strict):
     items: list[PlanItem]
 
 
+class ShotDetails(Strict):
+    """A screenshot that was read, and what became of it."""
+    id: str
+    title: str
+    genre: str
+    summary: str
+    author: str
+    link: str  # shown in the post, so nobody has checked it
+    saved: datetime
+    unsure: bool
+    topic: str  # the title of its step in the plan, if any
+
+
 class Day(Strict):
     day: int
     title: str
@@ -177,6 +192,7 @@ class RoadmapPage(Strict):
     left_out: list[PlanStep]
     months: list[Month]
     deadline: date
+    shots: list[ShotDetails]  # in the order of the categories
     over_limit: list[str]
     max_items: int
     item_count: int
@@ -196,6 +212,8 @@ class DonePage(Strict):
     events: int
     reminders: int
     not_added: list[str]
+    steps: list[PlanStep]
+    shots: list[ShotDetails]
 
 
 class StoppedPage(Strict):
@@ -284,7 +302,7 @@ def _topics(run: Run, services: Services) -> TopicsPage:
         genres=list(GENRES), longest_title=MAX_TOPIC, form=form, skipped=_skipped(run))
 
 
-def _roadmap(run: Run, services: Services) -> RoadmapPage:
+def _steps(run: Run) -> list[PlanStep]:
     topics = {topic.id: topic for topic in run.topics}
     sessions = defaultdict(list)
     for session in run.schedule.sessions:
@@ -301,11 +319,31 @@ def _roadmap(run: Run, services: Services) -> RoadmapPage:
                         first=mine[0].start if mine else None, last=mine[-1].start if mine else None,
                         items=items.get(topic.title, []))
 
-    steps = run.roadmap.steps
+    return [shown(step) for step in run.roadmap.steps]
+
+
+def _shots(run: Run) -> list[ShotDetails]:
+    planned = {step.topic_id for step in run.roadmap.steps}
+    topics = {image_id: topic for topic in run.topics for image_id in topic.image_ids}
+
+    def shown(result: ReadResult) -> ShotDetails:
+        topic, source = topics.get(result.image_id), result.visible_source or ""
+        is_link = "://" in source or ("." in source and " " not in source)
+        return ShotDetails(
+            id=result.image_id, title=topic.title if topic else result.topic or "No topic found", genre=result.genre,
+            summary=result.summary, author="" if is_link else source, link=source if is_link else "",
+            saved=run.pictures[result.image_id].saved, unsure=result.confidence < SURE,
+            topic=topic.title if topic and topic.id in planned else "")
+
+    return [shown(result) for genre in GENRES for result in run.results if result.genre == genre]
+
+
+def _roadmap(run: Run, services: Services) -> RoadmapPage:
+    steps = _steps(run)
     return RoadmapPage(
-        fits=[shown(step) for step in steps if step.topic_id in sessions],
-        left_out=[shown(step) for step in steps if step.topic_id not in sessions],
-        months=_months(run.schedule.sessions, topics), deadline=date.fromisoformat(run.form.when.deadline),
+        fits=[step for step in steps if step.first], left_out=[step for step in steps if not step.first],
+        months=_months(run.schedule.sessions, {topic.id: topic for topic in run.topics}), shots=_shots(run),
+        deadline=date.fromisoformat(run.form.when.deadline),
         over_limit=run.over_limit, max_items=MAX_ITEMS, item_count=len(run.items), added=run.added)
 
 
@@ -338,7 +376,8 @@ def _done(run: Run, services: Services) -> DonePage:
     return DonePage(
         added=run.added, first=first and FirstSession(title=topic_of(first), start=first.start, end=first.end),
         events=sum(item.kind == "event" for item in added), reminders=sum(item.kind == "reminder" for item in added),
-        not_added=[title for title in dict.fromkeys(map(topic_of, run.items)) if title not in chosen])
+        not_added=[title for title in dict.fromkeys(map(topic_of, run.items)) if title not in chosen],
+        steps=_steps(run), shots=_shots(run))
 
 
 def _stopped(run: Run, services: Services) -> StoppedPage:

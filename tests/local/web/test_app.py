@@ -1,6 +1,7 @@
 import json
 import re
 import threading
+from datetime import date, datetime
 
 import pytest
 
@@ -13,7 +14,7 @@ from agent.sarvam_api.budget import BudgetExceeded
 from agent.sarvam_api.client import BadOutput, SarvamError
 from local_app.web.types import FILE, typescript
 from tests.helpers import browser
-from tests.local.web.fakes import FOUND, IMAGES, STUDY, AppRun
+from tests.local.web.fakes import FOUND, IMAGES, NOT_STUDY, STUDY, AppRun
 
 
 @pytest.fixture
@@ -590,6 +591,73 @@ def test_done_page_without_sessions(app_run):
     reminder = next(i for i in app_run.run.items if i.kind == "reminder")
     page = app_run.add_items([reminder.key])
     assert page["added"] == 1 and page["first"] is None
+
+
+# Details of each screenshot
+
+def details(page):
+    return {shot["title"]: shot for shot in page["shots"]}
+
+
+def test_each_screenshot_read_has_its_details(app_run):
+    app_run.go_to_topics(["joke.png", "sql.png", "study.png"])
+    page = app_run.plan(keep=["t1", "t2"], titles={t["id"]: t["title"] for t in app_run.page["topics"]})
+    assert [shot["genre"] for shot in page["shots"]] == ["System Design", "Data", "Not study"]
+    study, joke = details(page)["Consistent hashing"], details(page)["No topic found"]
+    assert study["id"] == app_run.image_id("study.png") and study["summary"] == "How a hash ring works."
+    assert (study["author"], study["link"], study["topic"]) == ("Asha Example", "", "Consistent hashing")
+    assert study["topic"] in [step["title"] for step in page["fits"]] and joke["topic"] == ""
+    assert datetime.fromisoformat(study["saved"]).date() == date.today()
+
+
+def test_a_screenshot_goes_by_the_corrected_title(app_run):
+    shot, = app_run.go_to_roadmap(titles={"t1": "Hash rings"})["shots"]
+    assert shot["title"] == shot["topic"] == "Hash rings"
+
+
+def test_screenshots_of_unticked_and_unplanned_topics_are_not_in_the_plan(app_run, monkeypatch):
+    def partly(client, topics, *_):
+        hashing, windows = sorted(topics, key=lambda topic: topic.title)
+        return PlanResult([Step(hashing.id, "Explain it.", 2, [])], [], [], [windows.id], "Out of time.")
+    monkeypatch.setattr("agent.run.plan", partly)
+    app_run.client.images = IMAGES | {"joke.png": {"genre": "Career", "topic": "STAR", "summary": "s"}}
+    titles = {t["title"]: t["id"] for t in app_run.go_to_topics(["study.png", "sql.png", "joke.png"])["topics"]}
+    keep = [titles["Consistent hashing"], titles["Window functions"]]
+    shots = details(app_run.plan(keep=keep, titles={n: title for title, n in titles.items()}))
+    assert {title: bool(shot["topic"]) for title, shot in shots.items()} == {
+        "Consistent hashing": True, "Window functions": False, "STAR": False}
+
+
+@pytest.mark.parametrize("source, author, link", [
+    ("Asha Example", "Asha Example", ""), ("Dr. Rao", "Dr. Rao", ""), ("", "", ""),
+    ("https://evil.example/x", "", "https://evil.example/x"), ("arxiv.org/abs/1", "", "arxiv.org/abs/1")])
+def test_a_link_in_a_post_is_kept_apart_from_its_author(tmp_path, source, author, link):
+    app_run = AppRun(tmp_path, {"study.png": STUDY | {"visible_source": source}})
+    shot, = app_run.go_to_roadmap()["shots"]
+    assert (shot["author"], shot["link"]) == (author, link)
+
+
+def test_unsure_only_until_the_user_picks_the_category(tmp_path):
+    images = {"study.png": STUDY | {"confidence": 1}, "sql.png": IMAGES["sql.png"] | {"confidence": 0.95},
+              "joke.png": NOT_STUDY | {"confidence": 0.9}}
+    app_run = AppRun(tmp_path, images)
+    app_run.go_to_topics(list(images))
+    as_read = {t["id"]: t["title"] for t in app_run.page["topics"]}
+    app_run.move({"joke.png": "Career"}, keep=list(as_read), titles=as_read)
+    titles = {t["id"]: t["title"] or "Jokes" for t in app_run.page["topics"]}
+    shots = details(app_run.plan(keep=list(titles), titles=titles))
+    assert {title: shot["unsure"] for title, shot in shots.items()} == {
+        "Consistent hashing": False, "Window functions": True, "Jokes": False}
+
+
+def test_done_page_keeps_the_details(app_run):
+    roadmap = app_run.go_to_roadmap()
+    first, *others = app_run.boxes()
+    page = app_run.add_items([first])
+    assert page["shots"] == roadmap["shots"]
+    step, = page["steps"]
+    assert step["links"] and [item["ticked"] for item in step["items"]] == [True] + [False] * len(others)
+    assert app_run.browser.get(f"/image/{page['shots'][0]['id']}").status_code == 200
 
 
 # Live updates

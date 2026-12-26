@@ -8,6 +8,7 @@ import hashlib
 import os
 import stat
 import threading
+from datetime import datetime
 from pathlib import Path
 
 from ..models import ImageRef
@@ -38,19 +39,20 @@ class FolderGate:
             folder = self._require_access()
             for name in filter(_is_image_name, os.listdir(folder)):
                 try:
-                    dated.append((os.stat(name, dir_fd=folder, follow_symlinks=False).st_mtime, name))
+                    about = os.stat(name, dir_fd=folder, follow_symlinks=False)
+                    dated.append((about.st_mtime, name, _saved(about)))
                 except OSError:
                     continue
 
         images: dict[str, ImageRef] = {}
-        for _, name in sorted(dated, key=lambda pair: (-pair[0], pair[1])):
+        for _, name, saved in sorted(dated, key=lambda image: (-image[0], image[1])):
             try:
                 image_id = _content_id(self._read(name))
             except AccessDenied:
                 self._raise_if_revoked()
                 continue
             if image_id not in images:
-                images[image_id] = ImageRef(image_id, name)
+                images[image_id] = ImageRef(image_id, name, saved)
             if len(images) == MAX_IMAGES:
                 break
         self._listed = {image.name: image.id for image in images.values()}
@@ -101,6 +103,11 @@ class FolderGate:
 def _is_image_name(name: str) -> bool:
     return (not name.startswith(".") and "/" not in name and "\0" not in name
             and name.lower().endswith(IMAGE_TYPES))
+
+
+def _saved(about: os.stat_result) -> datetime:
+    """When the image was saved. Editing it makes one of the two dates later, and copying it can too."""
+    return datetime.fromtimestamp(min(about.st_mtime, getattr(about, "st_birthtime", about.st_mtime)))
 
 
 def _content_id(data: bytes) -> str:

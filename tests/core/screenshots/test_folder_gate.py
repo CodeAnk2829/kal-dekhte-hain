@@ -1,6 +1,8 @@
 import io
 import os
+import sys
 import threading
+from datetime import datetime, timedelta
 
 import pytest
 from PIL import Image
@@ -129,6 +131,21 @@ def test_newest_first(gate, root, unique_png):
     (root / "new.HEIC").write_bytes(unique_png(3))
     os.utime(root / "new.HEIC", (4_000_000_000, 4_000_000_000))
     assert names(gate) == ["new.HEIC", "a.png", "old.jpg"]
+
+
+def test_saved_date_is_the_earlier_of_the_two_on_the_file(gate, root, unique_png):
+    (root / "copied.png").write_bytes(unique_png(2))
+    os.utime(root / "copied.png", (1_600_000_000, 1_600_000_000))
+    saved = {image.name: image.saved for image in gate.list_images()}
+    assert saved["copied.png"] == datetime.fromtimestamp(1_600_000_000)
+    assert abs(datetime.now() - saved["a.png"]) < timedelta(minutes=1)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="other systems don't keep the date a file was made")
+def test_editing_an_image_does_not_change_its_saved_date(gate, root):
+    os.utime(root / "a.png", (4_000_000_000, 4_000_000_000))
+    image, = gate.list_images()
+    assert abs(datetime.now() - image.saved) < timedelta(minutes=1)
 
 
 def test_refuses_other_file_types_and_hidden_files(gate, root, png):

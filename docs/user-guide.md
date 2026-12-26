@@ -134,7 +134,7 @@ You see the topics found in your screenshots, each with its category.
 
 ### 4. Roadmap
 
-You see a calendar of your study days beside your topics. Click a topic to see its goal, links and sessions.
+The page has two tabs. **Plan** shows a calendar of your study days beside your topics. Click a topic to see its goal, links, sessions and the screenshots it came from.
 
 1. Open the links to check them. A link is there because it came from a search and opens, but the page may still be old or not quite right.
 2. Untick any session or reminder you don't want. Whatever is still ticked gets added, even in topics you haven't opened. The app doesn't look at your existing calendar, so check for clashes.
@@ -146,9 +146,21 @@ Topics that don't fit before your deadline are listed separately and won't be ad
 
 ![A calendar with study days marked by topic, beside the topics with their goals, links and sessions](images/roadmap.png)
 
+**Screenshots** shows every image that was read, by category. Click one to see:
+
+- its summary, category and who posted it, if the post shows that
+- the date it was saved on this Mac. If you copied or downloaded the image later, this can be that later date.
+- its study dates, goal and resources, and your other screenshots on the same topic
+
+![A screenshot beside its summary, category, saved date, study dates, goal and resources](images/details.png)
+
+**Check this one** means gemma4 wasn't fully sure of the category. It can also be wrong when it doesn't say so. Images you left out of the plan say **Not in your roadmap** and have no resources. The arrow keys move between images, and Esc goes back to all of them.
+
 ### 5. Done
 
 Open Calendar and Reminders. Your items are in a calendar and a list, both called **Study Roadmap**, with the goal and links in the notes.
+
+The same screenshots and details are below. They aren't saved: they go when you start another run or close the app.
 
 Press **Start another** for a new roadmap. To close the app, press Control-C in Terminal. Items you added stay.
 
