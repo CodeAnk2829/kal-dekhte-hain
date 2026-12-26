@@ -18,6 +18,8 @@ export interface DonePage {
   events: number;
   reminders: number;
   not_added: Array<string>;
+  steps: Array<PlanStep>;
+  shots: Array<ShotDetails>;
 }
 
 export interface FirstSession {
@@ -101,6 +103,7 @@ export interface RoadmapPage {
   left_out: Array<PlanStep>;
   months: Array<Month>;
   deadline: string;
+  shots: Array<ShotDetails>;
   over_limit: Array<string>;
   max_items: number;
   item_count: number;
@@ -117,6 +120,18 @@ export interface Screenshot {
 export interface SearchRow {
   query: string;
   now: boolean;
+}
+
+export interface ShotDetails {
+  id: string;
+  title: string;
+  genre: string;
+  summary: string;
+  author: string;
+  link: string;
+  saved: string;
+  unsure: boolean;
+  topic: string;
 }
 
 export interface Skipped {

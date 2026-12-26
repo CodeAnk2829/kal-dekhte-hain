@@ -213,6 +213,51 @@ caption { text-align: left; font-size: 19px; font-weight: 600; padding: 0 0 10px
 .items { border-top: 1px solid var(--line); padding: 10px 0 14px; display: grid; gap: 8px }
 .items label { display: flex; gap: 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer }
 
+/* Tabs, and the screenshots with their details */
+.tabs { display: flex; width: fit-content; gap: 2px; padding: 3px; margin: 8px 0 0; background: #e4e8ee; border-radius: 10px }
+.tabs button { border: 0; background: none; padding: 8px 18px; border-radius: 8px; color: var(--quiet); font-variant-numeric: tabular-nums }
+.tabs button:hover { color: var(--text) }
+.tabs [aria-selected=true] { background: var(--sheet); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgb(31 41 55 / .16) }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 16px }
+.filters button { padding: 7px 13px; border-radius: 18px; font-size: 14px }
+.filters .genre { gap: 8px }
+.filters small { font-size: 14px; font-weight: 400; color: var(--quiet); font-variant-numeric: tabular-nums }
+.filters [aria-pressed=true] { border-color: var(--blue); background: var(--blue-pale) }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px }
+.shots li { display: grid }
+.shots button { display: grid; grid-template-rows: auto 1fr; width: 100%; padding: 0; overflow: hidden; text-align: left; border-color: var(--line); border-radius: 10px; font-weight: 400 }
+.shots button:hover { background: var(--sheet); border-color: var(--blue) }
+.shots .pic { height: 172px; overflow: hidden; border-bottom: 1px solid var(--line) }
+.shots img { width: 100%; height: 100%; object-fit: cover; object-position: 0 14%; transition: scale .35s cubic-bezier(.16, 1, .3, 1); transform-origin: top left }
+.shots button:hover img { scale: 1.04 }
+.shots .words { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px 13px; line-height: 1.35 }
+.shots b { font-size: 16px; font-weight: 600 }
+.shots .saved { font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums }
+.shots .why { margin-top: 2px }
+.through { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px }
+.through span { margin: 0 6px 0 auto; font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums }
+.through button { display: inline-flex; align-items: center; gap: 8px }
+.through svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.through button:disabled { color: #8d96a5; background: none; cursor: default; border-color: var(--line) }
+.one { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1fr); gap: 40px; align-items: start }
+.one > a { border-radius: 10px }
+.one > a img { width: 100%; max-height: 900px; object-fit: cover; object-position: top; border-radius: 10px; box-shadow: 0 0 0 1px var(--line) }
+.one h2 { font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; text-wrap: balance }
+.one h2:focus { outline: none }
+.one .lead { font-size: 17px; margin: 16px 0 20px }
+.one h3 { font-size: 17px; font-weight: 600; margin: 28px 0 8px }
+.one .facts { margin: 0 }
+.one .facts > div { grid-template-columns: 108px minmax(0, 1fr) }
+.one dd { overflow-wrap: anywhere }
+.one .links li { margin-bottom: 14px }
+.one .links a { font-weight: 500 }
+.one .unsure { background: var(--amber); color: #553800; border-radius: 10px; padding: 12px 16px; font-size: 15px; margin: 16px 0 0 }
+.one .unsure b { font-weight: 600 }
+.siblings { display: flex; flex-wrap: wrap; gap: 10px }
+.siblings button { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 7px; font-size: 14px; text-align: left }
+.siblings img { width: 38px; height: 38px; border-radius: 5px; object-fit: cover; object-position: 0 14%; box-shadow: 0 0 0 1px var(--line) }
+.plan .siblings { margin-bottom: 14px }
+
 /* Done */
 .seal { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #dff3e7; margin-bottom: 18px; animation: arrive .4s cubic-bezier(.16, 1, .3, 1) }
 .seal .tick { width: 30px; height: 30px }
@@ -257,6 +302,19 @@ caption { text-align: left; font-size: 19px; font-weight: 600; padding: 0 0 10px
   .plan .genre { grid-column: 2; grid-row: 3; justify-self: start }
   .plan details > :not(summary) { margin-left: 16px }
   .facts > div { grid-template-columns: 1fr; gap: 2px }
+  .tabs { width: auto }
+  .tabs button { flex: 1; padding: 9px 6px }
+  .filters { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 3px 16px; scrollbar-width: none }
+  .filters button { flex: none }
+  .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .shots .pic { height: 128px }
+  .shots .words { padding: 10px 11px 12px }
+  .shots b { font-size: 15px }
+  .through span { display: none }
+  .through span + button { margin-left: auto }
+  .one { grid-template-columns: minmax(0, 1fr); gap: 22px }
+  .one > a img { max-height: 380px }
+  .one .facts > div { grid-template-columns: 92px minmax(0, 1fr) }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important }

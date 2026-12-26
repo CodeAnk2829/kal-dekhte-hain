@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { Act } from "../api";
-import type { Month, PlanItem, PlanStep, RoadmapPage } from "../api-types";
-import { Genre, Title } from "../components/parts";
+import type { Month, PlanItem, PlanStep, RoadmapPage, ShotDetails } from "../api-types";
+import { Genre, Links, Title } from "../components/parts";
+import { planned, ShotButtons, Shots } from "../components/Shots";
+import { Tabs } from "../components/Tabs";
 import { clock, day, tone } from "../format";
 import { toggled } from "../ticks";
 
@@ -9,6 +11,12 @@ export function Roadmap({ page, act }: { page: RoadmapPage; act: Act }) {
   const { fits, over_limit: over } = page;
   const [ticked, setTicked] = useState(
     () => new Set(fits.flatMap((step) => step.items).filter((item) => item.ticked).map((item) => item.key)));
+  const [tab, setTab] = useState<"plan" | "shots">("plan");
+  const [start, setStart] = useState(""); // the screenshot opened from the plan
+  const pick = (next: typeof tab, shot = "") => {
+    setTab(next);
+    setStart(shot);
+  };
   return (
     <>
       <Title>{fits.length ? "Your roadmap, day by day" : "Nothing fits before your deadline"}</Title>
@@ -22,42 +30,21 @@ export function Roadmap({ page, act }: { page: RoadmapPage; act: Act }) {
         </div>
       )}
       {fits.length > 0 && (
-        <>
-          <p>
-            Open a topic to see its resources, or to untick anything you don't want added. Your existing calendar isn't
-            checked, so a session can clash with something else.
-          </p>
-          <div className="split months-first">
-            <div className="calendar">
-              {page.months.map((month) => <MonthTable key={month.name} month={month} />)}
-            </div>
-            <ol className="list plan">
-              {fits.map((step, n) => (
-                <Step key={step.title} step={step} first={n === 0} ticked={ticked}
-                  onToggle={(key) => setTicked(toggled(ticked, key))} />
-              ))}
-            </ol>
-          </div>
-        </>
+        <p>
+          Check the plan, or look through the screenshots it came from. Your existing calendar isn't checked, so a
+          session can clash with something else.
+        </p>
       )}
-      {page.left_out.length > 0 && (
-        <section className="unfit">
-          <h2>What does not fit before {day(page.deadline)}</h2>
-          <p>These won't be added. To include them, start again with a later deadline or more hours.</p>
-          <ul className="unplaced">
-            {page.left_out.map((step) => (
-              <li key={step.title}>
-                <h3>{step.title}, {step.hours} hours</h3>
-                <Goal step={step} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Tabs picked={tab} onPick={pick} tabs={{ plan: "Plan", shots: `Screenshots (${page.shots.length})` }}>
+        {tab === "shots"
+          ? <Shots shots={page.shots} steps={[...fits, ...page.left_out]} start={start} studied={planned} />
+          : <Plan page={page} ticked={ticked} onToggle={(key) => setTicked(toggled(ticked, key))}
+              onOpen={(id) => pick("shots", id)} />}
+      </Tabs>
       {fits.length > 0 && (
         <div className="decide">
           <p>
-            <b>Everything still ticked will be added, in closed topics too</b>
+            <b>Everything still ticked in your plan will be added, in closed topics too</b>
             They go to the “Study Roadmap” calendar and list, with the goal and links in the notes.
           </p>
           <button className="main" onClick={() => act("items", { items: [...ticked] })}>Add ticked items</button>
@@ -70,6 +57,50 @@ export function Roadmap({ page, act }: { page: RoadmapPage; act: Act }) {
         </div>
       )}
       {fits.length === 0 && <button className="main" onClick={() => act("restart", {})}>Start again</button>}
+    </>
+  );
+}
+
+interface PlanProps {
+  page: RoadmapPage;
+  ticked: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  onOpen: (shot: string) => void;
+}
+
+function Plan({ page, ticked, onToggle, onOpen }: PlanProps) {
+  const { fits, left_out: leftOut } = page;
+  const from = (step: PlanStep) => page.shots.filter((shot) => shot.topic === step.title);
+  return (
+    <>
+      {fits.length > 0 && (
+        <div className="split months-first">
+          <div className="calendar">
+            {page.months.map((month) => <MonthTable key={month.name} month={month} />)}
+          </div>
+          <ol className="list plan">
+            {fits.map((step, n) => (
+              <Step key={step.title} step={step} shots={from(step)} first={n === 0} ticked={ticked} onToggle={onToggle}
+                onOpen={onOpen} />
+            ))}
+          </ol>
+        </div>
+      )}
+      {leftOut.length > 0 && (
+        <section className="unfit">
+          <h2>What does not fit before {day(page.deadline)}</h2>
+          <p>These won't be added. To include them, start again with a later deadline or more hours.</p>
+          <ul className="unplaced">
+            {leftOut.map((step) => (
+              <li key={step.title}>
+                <h3>{step.title}, {step.hours} hours</h3>
+                <p>{step.outcome}</p>
+                <Links links={step.links} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }
@@ -94,25 +125,6 @@ function MonthTable({ month }: { month: Month }) {
   );
 }
 
-function Goal({ step }: { step: PlanStep }) {
-  return (
-    <>
-      <p>{step.outcome}</p>
-      {step.links.length > 0 ? (
-        <ul className="links">
-          {step.links.map((link) => (
-            <li key={link.url}>
-              <a href={link.url} target="_blank" rel="noopener noreferrer">{link.title}</a> {link.why}
-              <br />
-              <span>{link.url}</span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="why">No good resource found. Search for this one yourself.</p>}
-    </>
-  );
-}
-
 const about = (item: PlanItem) =>
   item.kind === "event"
     ? `Calendar event, ${day(item.start)}, ${clock(item.start)} to ${clock(item.end!)}`
@@ -120,12 +132,14 @@ const about = (item: PlanItem) =>
 
 interface StepProps {
   step: PlanStep;
+  shots: ShotDetails[];
   first: boolean;
   ticked: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  onOpen: (shot: string) => void;
 }
 
-function Step({ step, first, ticked, onToggle }: StepProps) {
+function Step({ step, shots, first, ticked, onToggle, onOpen }: StepProps) {
   const [open, setOpen] = useState(first);
   const last = step.last !== step.first ? ` to ${day(step.last!)}` : "";
   return (
@@ -139,7 +153,9 @@ function Step({ step, first, ticked, onToggle }: StepProps) {
           </span>{" "}
           <Genre name={step.genre} />
         </summary>
-        <Goal step={step} />
+        <p>{step.outcome}</p>
+        <Links links={step.links} />
+        {shots.length > 0 && <ShotButtons shots={shots} onOpen={onOpen} />}
         <ul className="items">
           {step.items.map((item) => (
             <li key={item.key}>

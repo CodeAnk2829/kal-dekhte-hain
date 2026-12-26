@@ -17,10 +17,12 @@ https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 | Folder | Opens only the folder you pick | Which folder |
 | Images | Checks for private content on your Mac | Which images are sent to Sarvam |
 | Topics | Sorts each screenshot into a category and names its topic | What to fix or leave out, and when you can study |
-| Roadmap | Searches the web, checks that links open, sets the dates | Which sessions and reminders to add |
+| Roadmap | Searches the web, checks that links open, sets the dates | Which sessions and reminders to add, after checking each screenshot's summary, saved date and resources |
 | Done | Adds them to a separate "Study Roadmap" calendar and list | Whether to undo it all |
 
 ![A calendar for January 2027 with study days marked by topic, beside the topics with their goals, links and sessions](docs/images/roadmap.png)
+
+![A screenshot beside its summary, category, saved date, study dates, goal and resources](docs/images/details.png)
 
 <table>
 <tr>

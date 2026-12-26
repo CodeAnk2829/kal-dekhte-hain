@@ -11,6 +11,7 @@ GENRES = ("AI/ML", "System Design", "Programming", "Data", "Career", "Other stud
 class ImageRef:
     id: str
     name: str
+    saved: datetime
 
 
 @dataclass(frozen=True)

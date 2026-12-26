@@ -1,4 +1,4 @@
-import type { DonePage, FolderPage, ImagesPage, PlanStep, RoadmapPage, State, TopicsPage, WorkingPage } from "../src/api-types";
+import type { DonePage, FolderPage, ImagesPage, PlanStep, RoadmapPage, ShotDetails, State, TopicsPage, WorkingPage } from "../src/api-types";
 
 export const stateOf = (page: State["page"], more: Partial<State> = {}): State => ({
   run: "r1", version: 1, notice: "",
@@ -52,14 +52,24 @@ const step = (title: string, n: number): PlanStep => ({
   ],
 });
 
+const shot = (id: string, title: string, more: Partial<ShotDetails> = {}): ShotDetails => ({
+  id, title, genre: "Data", summary: `About ${title}.`, author: `Author ${id}`, link: "", saved: "2026-12-24T10:00:00",
+  unsure: false, topic: title, ...more,
+});
+const shots = [
+  shot("a", "Hash rings"), shot("b", "SQL"), shot("c", "SQL", { author: "", saved: "2026-12-25T23:30:00" }),
+  shot("d", "A joke", { genre: "Not study", topic: "", unsure: true, link: "https://evil.example/x" }),
+];
+
 export const roadmap: RoadmapPage = {
   kind: "roadmap", fits: [step("Hash rings", 4), step("SQL", 6)], left_out: [], deadline: "2027-01-31",
-  over_limit: [], max_items: 150, item_count: 4, added: 0,
+  shots, over_limit: [], max_items: 150, item_count: 4, added: 0,
   months: [{ name: "January 2027", weeks: [[null, null, null, null, { day: 1, title: "", genre: "" },
     { day: 2, title: "", genre: "" }, { day: 3, title: "", genre: "" }], [{ day: 4, title: "Hash rings", genre: "Data" }]] }],
 };
 
 export const done: DonePage = {
-  kind: "done", added: 3, events: 2, reminders: 1, not_added: ["SQL"],
+  kind: "done", added: 3, events: 2, reminders: 1, not_added: ["SQL"], shots,
+  steps: roadmap.fits.map((step, n) => ({ ...step, items: step.items.map((item) => ({ ...item, ticked: n === 0 })) })),
   first: { title: "Hash rings", start: "2027-01-04T19:00:00", end: "2027-01-04T20:00:00" },
 };

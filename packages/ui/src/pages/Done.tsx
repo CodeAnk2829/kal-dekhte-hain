@@ -1,16 +1,25 @@
 import type { Act } from "../api";
 import type { DonePage } from "../api-types";
 import { Tick, Title } from "../components/parts";
+import { added, Shots } from "../components/Shots";
 import { clock, count, day } from "../format";
 
 export function Done({ page, act }: { page: DonePage; act: Act }) {
   const { first } = page;
+  const shots = page.shots.length > 0 && (
+    <section>
+      <h2>Your screenshots</h2>
+      <p>Open one for its summary and resources. These details are kept until you start another run or close the app.</p>
+      <Shots shots={page.shots} steps={page.steps} studied={page.added ? added : () => "Not in your calendar"} />
+    </section>
+  );
   if (page.added === 0) {
     return (
       <>
         <Title>Nothing from this run is left in Calendar or Reminders</Title>
         <p>The empty “Study Roadmap” calendar and list stay. You can delete them yourself.</p>
         <button className="main" onClick={() => act("restart", {})}>Start again</button>
+        {shots}
       </>
     );
   }
@@ -34,6 +43,7 @@ export function Done({ page, act }: { page: DonePage; act: Act }) {
         <button className="main" onClick={() => act("restart", {})}>Start another</button>
         <button onClick={() => act("undo", {})}>Undo</button>
       </div>
+      {shots}
     </>
   );
 }

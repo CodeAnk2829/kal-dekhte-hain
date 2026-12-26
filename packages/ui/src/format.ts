@@ -12,6 +12,10 @@ export const dayOfMonth = (when: string) => read(when).getDate();
 /** Mon 4 Jan */
 export const day = (when: string) => `${weekday(when).slice(0, 3)} ${dayOfMonth(when)} ${month(when).slice(0, 3)}`;
 
+/** Mon 4 January 2027 */
+export const longDay = (when: string) =>
+  `${weekday(when).slice(0, 3)} ${dayOfMonth(when)} ${month(when)} ${read(when).getFullYear()}`;
+
 /** 7:00 pm */
 export function clock(when: string): string {
   const at = read(when);
