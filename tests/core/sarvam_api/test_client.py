@@ -1,4 +1,5 @@
 """Every reply here is fake. No test contacts Sarvam or reads a real key."""
+import base64
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -236,3 +237,99 @@ def test_calls_at_once_stay_inside_the_run_limit(connect):
     with ThreadPoolExecutor(8) as pool:
         costs = list(pool.map(ask, range(8)))
     assert None in costs and any(costs) and client.budget.run_spent <= 0.2
+
+
+# Embeddings
+
+EMBED = {"embeddinggemma-2": price(2.0, None)}
+
+
+def vectors(*rows, tokens=1000):
+    body = {"data": [{"index": n, "embedding": vector} for n, vector in rows], "model": "embeddinggemma-2"}
+    if tokens:
+        body["usage"] = {"prompt_tokens": tokens, "completion_tokens": 0, "total_tokens": tokens}
+    return httpx.Response(200, json=body)
+
+
+def test_embeds_in_the_order_given_and_counts_the_cost(connect):
+    fake = FakeSarvam(vectors((1, [0, 1]), (0, [1, 0])), prices=EMBED)
+    client = connect(fake)
+    assert client.embed("embeddinggemma-2", ["one", "two"]) == [[1.0, 0.0], [0.0, 1.0]]
+    assert client.budget.total_spent == pytest.approx(0.002)
+    request, = fake.sent
+    assert request.url.path == "/v2/embeddings" and request.headers["api-subscription-key"] == "test-key"
+    assert json.loads(request.content) == {"model": "embeddinggemma-2", "input": ["one", "two"]}
+
+
+@pytest.mark.parametrize("reply", [
+    vectors((0, [1, 0])), vectors((0, [1, 0]), (1, [])), vectors((0, [1, 0]), (1, [1])),
+    vectors((0, [1, 0]), (1, ["x", 1])), httpx.Response(200, json={"data": "none"}), httpx.Response(200, text="x")])
+def test_missing_or_broken_vectors_are_an_error_but_still_counted(connect, reply):
+    client = connect(FakeSarvam(reply, prices=EMBED))
+    with pytest.raises(BadOutput):
+        client.embed("embeddinggemma-2", ["one", "two"])
+    assert client.budget.total_spent > 0
+
+
+def test_embedding_keeps_to_the_spending_limit(connect):
+    fake = FakeSarvam(vectors((0, [1])), prices=EMBED)
+    with pytest.raises(BudgetExceeded):
+        connect(fake, run_cap=0.0001).embed("embeddinggemma-2", ["x" * 3000])
+    assert fake.sent == []
+
+
+def test_a_missing_output_price_still_blocks_a_chat(connect):
+    with pytest.raises(SarvamError, match="price"):
+        connect(FakeSarvam(prices={"gemma4": price(35, None)})).chat("gemma4", MESSAGES, max_tokens=5)
+
+
+# Speech
+
+WAV = b"RIFF" + bytes(40)
+
+
+def test_hears_a_recording_and_counts_each_second_started(connect):
+    client = connect(fake := FakeSarvam(httpx.Response(200, json={"transcript": "वो post दिखाओ", "language_code": "hi-IN"})))
+    assert client.hear(WAV, 4.2) == ("वो post दिखाओ", "hi-IN")
+    request, = fake.sent
+    assert request.url == "https://api.sarvam.ai/speech-to-text"
+    assert request.headers["api-subscription-key"] == "test-key" and "authorization" not in request.headers
+    assert b"saaras:v4" in request.content and b"codemix" in request.content and WAV in request.content
+    assert client.budget.run_spent == pytest.approx(5 * 0.49 / 60)
+
+
+def test_speaks_and_counts_each_letter(connect):
+    sound = base64.b64encode(WAV).decode()
+    client = connect(fake := FakeSarvam(httpx.Response(200, json={"audios": [sound]})))
+    assert client.speak("Found it.", "en-IN") == WAV
+    request, = fake.sent
+    assert request.url == "https://api.sarvam.ai/text-to-speech"
+    assert json.loads(request.content) == {"model": "bulbul:v3", "text": "Found it.", "language_code": "en-IN",
+                                           "speaker": "shubh"}
+    assert client.budget.run_spent == pytest.approx(9 * 3 / 1000)
+
+
+@pytest.mark.parametrize("reply", [{}, {"audios": []}, {"audios": ["not base64!"]}, {"audios": [None]},
+                                   {"audios": [base64.b64encode(b"<html>").decode()]}])
+def test_speech_that_cannot_be_played_is_refused(connect, reply):
+    with pytest.raises(BadOutput):
+        connect(FakeSarvam(httpx.Response(200, json=reply))).speak("x", "en-IN")
+
+
+def test_a_transcript_that_cannot_be_read_is_refused(connect):
+    with pytest.raises(BadOutput):
+        connect(FakeSarvam(httpx.Response(200, json={"transcript": None}))).hear(WAV, 1)
+
+
+def test_speech_keeps_to_the_limits(connect):
+    client = connect(fake := FakeSarvam(), run_cap=0.01)
+    with pytest.raises(BudgetExceeded):
+        client.hear(WAV, 30)
+    with pytest.raises(BudgetExceeded):
+        client.speak("x" * 100, "en-IN")
+    assert fake.sent == []
+
+
+def test_hearing_is_tried_again_when_sarvam_is_busy(connect):
+    client = connect(fake := FakeSarvam(429, httpx.Response(200, json={"transcript": "ok", "language_code": None})))
+    assert client.hear(WAV, 1) == ("ok", "") and len(fake.sent) == 2 and WAV in fake.sent[1].content

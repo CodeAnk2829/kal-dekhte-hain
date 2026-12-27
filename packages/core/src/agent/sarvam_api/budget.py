@@ -47,7 +47,7 @@ class Budget:
 
     def check(self, estimate: float) -> None:
         if self.run_spent + estimate > self.run_cap:
-            raise BudgetExceeded(f"This run has reached its limit of ₹{self.run_cap:g}.")
+            raise BudgetExceeded(f"This run or chat has reached its limit of ₹{self.run_cap:g}. Start a new one to go on.")
         if self.total_spent + estimate > self.total_cap:
             raise BudgetExceeded(f"The project has reached its total limit of ₹{self.total_cap:g}.")
 

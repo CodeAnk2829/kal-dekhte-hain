@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent.calendar.items import topic_of
 from agent.calendar.journal import MAX_ITEMS
+from agent.library.kal import MAX_QUESTION, Chat
+from agent.library.store import Library, LibraryError, SavedShot
 from agent.models import GENRES, ReadResult, Topic
 from agent.run import WORKING, Run, Services, last_added
 from agent.sarvam_api.budget import BudgetExceeded
@@ -60,6 +62,19 @@ class ItemsChosen(Action):
     items: list[str]
 
 
+class Question(Strict):
+    question: str = Field(max_length=MAX_QUESTION)
+    heard: str = Field("", max_length=10)  # the language, if it was spoken
+
+
+class Speak(Strict):
+    turn: int
+
+
+class Forget(Strict):
+    id: str
+
+
 # What a page shows
 
 class Skipped(Strict):
@@ -100,6 +115,7 @@ class ImageToSend(Strict):
     id: str
     name: str
     reasons: list[str]
+    known: bool  # read before, so it won't be sent again
 
 
 class ImagesPage(Strict):
@@ -173,6 +189,39 @@ class ShotDetails(Strict):
     saved: datetime
     unsure: bool
     topic: str  # the title of its step in the plan, if any
+
+
+class ChatTurn(Strict):
+    question: str
+    message: str
+    words_only: bool
+    can_speak: bool  # Sarvam can read this language out
+    shots: list[ShotDetails]
+
+
+class Heard(Strict):
+    """A spoken question as text."""
+    question: str
+    language: str
+    problem: str  # why there is no question
+
+
+class ChatState(Strict):
+    turns: list[ChatTurn]
+    saved: int  # how many screenshots can be found
+    longest_question: int
+    problem: str  # why the last question has no answer, or why nothing can be found
+
+
+class SavedDetails(Strict):
+    """A screenshot from the library, which may be from an earlier run."""
+    shot: ShotDetails
+    goal: str
+    links: list[Link]
+    first: datetime | None  # sessions that were added to the calendar
+    last: datetime | None
+    sessions: int
+    others: list[ShotDetails]  # on the same topic
 
 
 class Day(Strict):
@@ -285,7 +334,7 @@ def _rows(run: Run, stage: str) -> list[ImageRow]:
 
 def _images(run: Run, services: Services) -> ImagesPage:
     pictures = list(run.pictures.values())
-    shown = [ImageToSend(id=p.id, name=p.name, reasons=p.reasons) for p in pictures]
+    shown = [ImageToSend(id=p.id, name=p.name, reasons=p.reasons, known=p.known) for p in pictures]
     return ImagesPage(flagged=[p for p in shown if p.reasons], plain=[p for p in shown if not p.reasons],
                       ticked=sorted(run.ticked), most=sum(p.cost for p in pictures), skipped=_skipped(run))
 
@@ -327,15 +376,52 @@ def _shots(run: Run) -> list[ShotDetails]:
     topics = {image_id: topic for topic in run.topics for image_id in topic.image_ids}
 
     def shown(result: ReadResult) -> ShotDetails:
-        topic, source = topics.get(result.image_id), result.visible_source or ""
-        is_link = "://" in source or ("." in source and " " not in source)
-        return ShotDetails(
-            id=result.image_id, title=topic.title if topic else result.topic or "No topic found", genre=result.genre,
-            summary=result.summary, author="" if is_link else source, link=source if is_link else "",
-            saved=run.pictures[result.image_id].saved, unsure=result.confidence < SURE,
-            topic=topic.title if topic and topic.id in planned else "")
+        topic = topics.get(result.image_id)
+        return _details(result, run.pictures[result.image_id].saved, title=topic.title if topic else result.topic,
+                        topic=topic.title if topic and topic.id in planned else "")
 
     return [shown(result) for genre in GENRES for result in run.results if result.genre == genre]
+
+
+def _details(result: ReadResult, saved: datetime, title: str, topic: str = "") -> ShotDetails:
+    source = result.visible_source or ""
+    is_link = "://" in source or ("." in source and " " not in source)
+    return ShotDetails(
+        id=result.image_id, title=title or "No topic found", genre=result.genre, summary=result.summary,
+        author="" if is_link else source, link=source if is_link else "", saved=saved,
+        unsure=result.confidence < SURE, topic=topic)
+
+
+def _saved(shot: SavedShot) -> ShotDetails:
+    return _details(shot.result, shot.saved, title=shot.result.topic)
+
+
+def chat_of(chat: Chat, library: Library, problem: str = "") -> ChatState:
+    """The conversation, showing each screenshot as it is now. Ones removed since are left out."""
+    try:
+        shots = {shot.result.image_id: shot for shot in library.all()}
+    except LibraryError as error:
+        shots, problem = {}, str(error)
+    return ChatState(
+        turns=[ChatTurn(question=turn.question, message=turn.message, words_only=turn.words_only,
+                        can_speak=bool(turn.spoken_in),
+                        shots=[_saved(shots[i]) for i in turn.ids if i in shots]) for turn in list(chat.turns)],
+        saved=len(shots), longest_question=MAX_QUESTION, problem=problem)
+
+
+def saved_details(library: Library, image_id: str) -> SavedDetails | None:
+    shots = library.all()
+    shot = next((shot for shot in shots if shot.result.image_id == image_id), None)
+    if not shot:
+        return None
+
+    def subject(one: SavedShot) -> tuple[str, str]:
+        return one.result.genre, one.result.topic.casefold()
+
+    return SavedDetails(
+        shot=_saved(shot), goal=shot.goal, links=[Link(title=r.title, url=r.url, why=r.why) for r in shot.resources],
+        first=shot.first, last=shot.last, sessions=shot.sessions,
+        others=[_saved(one) for one in shots if one is not shot and shot.result.is_study and subject(one) == subject(shot)])
 
 
 def _roadmap(run: Run, services: Services) -> RoadmapPage:

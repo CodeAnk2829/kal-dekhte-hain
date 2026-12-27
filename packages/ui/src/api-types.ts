@@ -5,6 +5,21 @@ export interface Action {
   run: string;
 }
 
+export interface ChatState {
+  turns: Array<ChatTurn>;
+  saved: number;
+  longest_question: number;
+  problem: string;
+}
+
+export interface ChatTurn {
+  question: string;
+  message: string;
+  words_only: boolean;
+  can_speak: boolean;
+  shots: Array<ShotDetails>;
+}
+
 export interface Day {
   day: number;
   title: string;
@@ -34,6 +49,16 @@ export interface FolderPage {
   undoable: number;
 }
 
+export interface Forget {
+  id: string;
+}
+
+export interface Heard {
+  question: string;
+  language: string;
+  problem: string;
+}
+
 export interface ImageRow {
   id: string;
   title: string;
@@ -46,6 +71,7 @@ export interface ImageToSend {
   id: string;
   name: string;
   reasons: Array<string>;
+  known: boolean;
 }
 
 export interface ImagesChosen {
@@ -97,6 +123,11 @@ export interface PlanStep {
   items: Array<PlanItem>;
 }
 
+export interface Question {
+  question: string;
+  heard: string;
+}
+
 export interface RoadmapPage {
   kind: "roadmap";
   fits: Array<PlanStep>;
@@ -108,6 +139,16 @@ export interface RoadmapPage {
   max_items: number;
   item_count: number;
   added: number;
+}
+
+export interface SavedDetails {
+  shot: ShotDetails;
+  goal: string;
+  links: Array<Link>;
+  first: string | null;
+  last: string | null;
+  sessions: number;
+  others: Array<ShotDetails>;
 }
 
 export interface Screenshot {
@@ -137,6 +178,10 @@ export interface ShotDetails {
 export interface Skipped {
   name: string;
   why: string;
+}
+
+export interface Speak {
+  turn: number;
 }
 
 export interface Spent {

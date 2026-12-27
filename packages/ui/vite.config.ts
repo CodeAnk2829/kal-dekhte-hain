@@ -12,7 +12,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         entryFileNames: "assets/app.js",
-        assetFileNames: "assets/app[extname]",
+        assetFileNames: (file) => (file.names[0]?.endsWith(".css") ? "assets/app.css" : "assets/[name][extname]"),
       },
     },
   },

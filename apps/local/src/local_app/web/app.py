@@ -9,16 +9,19 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from agent.keys import MissingKey
+from agent.library.kal import Chat
+from agent.library.store import LibraryError
+from agent.library.voice import MOST_BYTES
 from agent.planning.links import link_opens
 from agent.planning.search import Searcher
 from agent.run import Run, Services, undo_last
-from agent.sarvam_api.budget import Budget
-from agent.sarvam_api.client import SarvamClient
+from agent.sarvam_api.budget import Budget, BudgetExceeded
+from agent.sarvam_api.client import SarvamClient, SarvamError
 
 from ..paths import CACHE, RUNS
 from ..platforms.macos.calendar import AppleStore
@@ -27,7 +30,8 @@ from ..platforms.macos.keychain import get_key
 from ..platforms.macos.text import check_image
 from .forms import approve_topics
 from .local import new_app, protect, serve
-from .state import Action, ImagesChosen, ItemsChosen, State, TopicsChosen, state_of
+from .state import (Action, ChatState, Forget, Heard, ImagesChosen, ItemsChosen, Question, SavedDetails, Speak, State,
+                    TopicsChosen, chat_of, saved_details, state_of)
 
 PAGES = Path(__file__).parent / "static"  # built from packages/ui
 HEARTBEAT = 1  # seconds. A quiet connection is checked this often, so a closed page or app is noticed.
@@ -37,6 +41,12 @@ def create_app(services: Services, token: str) -> FastAPI:
     app = new_app()
     protect(app, token, "kal-agent")
     app.state.run = Run(services)
+    library = services.library
+
+    def new_chat() -> Chat:
+        return Chat(library, services.make_client, services.now)
+
+    app.state.chat = new_chat()
 
     def act(sent: Action, action: Callable[[Run], None]) -> State:
         """Does what a page asks, unless the page was showing an earlier run."""
@@ -78,10 +88,15 @@ def create_app(services: Services, token: str) -> FastAPI:
         return StreamingResponse(stream(), media_type="text/event-stream")
 
     def picture(image_id: str, part: str) -> Response:
+        """From this run, or kept from an earlier one."""
         found = app.state.run.pictures.get(image_id)
-        if not found:
+        try:
+            jpeg = getattr(found, part) if found else library.jpeg(image_id)
+        except LibraryError:
+            jpeg = None
+        if not jpeg:
             raise HTTPException(404)
-        return Response(getattr(found, part), media_type="image/jpeg")
+        return Response(jpeg, media_type="image/jpeg")
 
     @app.get("/image/{image_id}")
     def image(image_id: str) -> Response:
@@ -138,7 +153,74 @@ def create_app(services: Services, token: str) -> FastAPI:
                 app.state.run = Run(services)
         return act(sent, fresh)
 
+    # Kal, who finds saved screenshots. This works at every step, and changes nothing in a run.
+
+    @app.get("/api/chat")
+    def chat() -> ChatState:
+        return chat_of(app.state.chat, library)
+
+    @app.post("/api/chat/ask")
+    def ask(sent: Question) -> ChatState:
+        chat, problem = app.state.chat, ""
+        try:
+            if sent.question.strip() and library.count():
+                chat.ask(sent.question, sent.heard)
+        except (SarvamError, BudgetExceeded, LibraryError, MissingKey) as error:
+            problem = str(error)
+        return chat_of(chat, library, problem)
+
+    @app.post("/api/chat/hear")
+    def hear(wav: bytes = Depends(recording)) -> Heard:
+        try:
+            question, language = app.state.chat.hear(wav)
+        except (SarvamError, BudgetExceeded, MissingKey) as error:
+            return Heard(question="", language="", problem=str(error))
+        return Heard(question=question, language=language, problem="")
+
+    @app.post("/api/chat/speak")
+    def speak(sent: Speak) -> Response:
+        """Reads out one of Kal's own answers, and nothing else."""
+        try:
+            return Response(app.state.chat.speak(sent.turn), media_type="audio/wav")
+        except IndexError:
+            raise HTTPException(404) from None
+        except (SarvamError, BudgetExceeded, MissingKey) as error:
+            return JSONResponse({"problem": str(error)}, 503)
+
+    @app.post("/api/chat/clear")
+    def clear() -> ChatState:
+        app.state.chat = new_chat()
+        return chat_of(app.state.chat, library)
+
+    @app.get("/api/saved/{image_id}")
+    def saved(image_id: str) -> SavedDetails:
+        try:
+            found = saved_details(library, image_id)
+        except LibraryError:
+            found = None
+        if not found:
+            raise HTTPException(404)
+        return found
+
+    @app.post("/api/saved/forget")
+    def forget(sent: Forget) -> ChatState:
+        try:
+            library.forget(sent.id)
+        except LibraryError as error:
+            return chat_of(app.state.chat, library, str(error))
+        return chat_of(app.state.chat, library)
+
     return app
+
+
+async def recording(request: Request) -> bytes:
+    """The sound that was sent. Stops reading as soon as it is too long."""
+    sound = bytearray()
+    async for part in request.stream():
+        sound += part
+        if len(sound) > MOST_BYTES:
+            raise HTTPException(413)
+    return bytes(sound)
 
 
 def main() -> None:

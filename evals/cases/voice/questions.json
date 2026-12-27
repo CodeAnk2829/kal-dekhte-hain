@@ -1,0 +1,8 @@
+[
+  {"language": "en-IN", "question": "Show me the post about consistent hashing.", "words": [["consistent"], ["hashing"]]},
+  {"language": "hi-IN", "question": "टोकन बकेट वाला पोस्ट दिखाओ", "words": [["टोकन", "token"], ["बकेट", "bucket"]]},
+  {"language": "mr-IN", "question": "रस्ट मधील ओनरशिप बद्दलची पोस्ट दाखवा", "words": [["रस्ट", "rust"], ["ओनरशिप", "ownership"]]},
+  {"language": "bn-IN", "question": "সঞ্চয় নিয়ে একটা পোস্ট ছিল", "words": [["সঞ্চয়"], ["পোস্ট", "post"]]},
+  {"language": "ta-IN", "question": "எஸ்கியூஎல் பற்றிய பதிவைக் காட்டு", "words": [["எஸ்கியூஎல்", "sql"], ["பதிவ"]]},
+  {"language": "te-IN", "question": "కాఫ్కా గురించి పోస్ట్ ఉందా", "words": [["కాఫ్కా", "kafka"], ["పోస్ట్", "post"]]}
+]

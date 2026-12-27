@@ -9,7 +9,7 @@ export function Done({ page, act }: { page: DonePage; act: Act }) {
   const shots = page.shots.length > 0 && (
     <section>
       <h2>Your screenshots</h2>
-      <p>Open one for its summary and resources. These details are kept until you start another run or close the app.</p>
+      <p>Open one for its summary and resources. Kal can find them again later, after you close the app too.</p>
       <Shots shots={page.shots} steps={page.steps} studied={page.added ? added : () => "Not in your calendar"} />
     </section>
   );

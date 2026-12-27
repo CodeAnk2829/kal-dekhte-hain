@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { type Act, getState, listen, send } from "./api";
+import { type Act, getState, listen, LOST, send } from "./api";
 import type { State } from "./api-types";
 import { Bar } from "./components/Bar";
+import { Kal, KalButton } from "./components/Kal";
 import { Metro, type Step } from "./components/Metro";
 import { Done } from "./pages/Done";
 import { Folder } from "./pages/Folder";
@@ -17,7 +18,6 @@ const NAMES: Record<Page["kind"], string> = {
   folder: "Pick a folder", working: "Working", images: "Choose images", topics: "Check topics",
   roadmap: "Your roadmap", done: "Done", stopped: "Stopped",
 };
-const LOST = "The app isn't answering. Check that it is still running in Terminal.";
 
 /** Where the page is on the metro line, or null when the line isn't shown. */
 function stepOf(page: Page): Step | null {
@@ -41,7 +41,9 @@ export function App() {
   const [state, setState] = useState<State | null>(null);
   const [answers, setAnswers] = useState(0); // a page starts afresh with each answer, from what the app kept
   const [lost, setLost] = useState(false);
+  const [asking, setAsking] = useState(false); // whether Kal's chat is open
   const waiting = useRef(false);
+  const kalButton = useRef<HTMLButtonElement>(null);
 
   const show = useCallback((next: State) => {
     setLost(false);
@@ -60,6 +62,7 @@ export function App() {
     if (!kind) return;
     document.title = `${NAMES[kind]} – Kal Dekhte Hain`;
     window.scrollTo(0, 0);
+    if (document.activeElement?.closest(".chat")) return; // someone may be typing to Kal while a run goes on
     document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
   }, [kind, answers]);
 
@@ -77,6 +80,12 @@ export function App() {
       });
   }, [run, show]);
 
+  const closeChat = useCallback(() => {
+    setAsking(false);
+    kalButton.current?.focus();
+  }, []);
+  const refresh = useCallback(() => void getState().then(show, () => setLost(true)), [show]);
+
   if (!state) return lost ? <main><p className="notice" role="alert">{LOST}</p></main> : null;
 
   const { page } = state;
@@ -84,13 +93,16 @@ export function App() {
   const stoppable = page.kind !== "folder" && page.kind !== "done" && page.kind !== "stopped";
   return (
     <>
-      <Bar spent={state.spent} onStop={stoppable ? () => act("stop", {}) : undefined} />
+      <Bar spent={state.spent} onStop={stoppable ? () => act("stop", {}) : undefined}>
+        <KalButton button={kalButton} open={asking} onToggle={() => (asking ? closeChat() : setAsking(true))} />
+      </Bar>
       <main className={isWide(page) ? "wide" : undefined}>
         {step && <Metro step={step} moving={working} />}
         {lost && <p className="notice" role="alert">{LOST}</p>}
         {state.notice && <p className="notice" role="status">{state.notice}</p>}
         <PageOf key={working ? "working" : `${state.run} ${page.kind} ${answers}`} page={page} act={act} />
       </main>
+      <Kal open={asking} onClose={closeChat} page={page.kind} onSpent={refresh} />
     </>
   );
 }

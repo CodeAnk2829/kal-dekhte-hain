@@ -14,10 +14,11 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from .calendar.items import make_items, within_limit
+from .calendar.items import make_items, topic_of, within_limit
 from .calendar.journal import MAX_ITEMS, added_count, undo, write_items
 from .calendar.store import Store, StoreError
 from .keys import MissingKey
+from .library.store import Library, LibraryError
 from .models import NOT_STUDY, Item, Prefs, ReadResult, Schedule, Topic
 from .planning.planner import PlannerStopped, PlanResult, plan
 from .planning.scheduler import build_schedule
@@ -47,6 +48,10 @@ class Services:
     runs: Path
     now: Callable[[], datetime]
 
+    @property
+    def library(self) -> Library:
+        return Library(self.runs / "library.db")
+
 
 @dataclass(frozen=True)
 class Picture:
@@ -58,6 +63,7 @@ class Picture:
     jpeg: bytes  # what would be sent
     cost: float  # at most
     preview: bytes  # a small copy for lists
+    known: bool  # read in an earlier run, so it won't be sent again
 
 
 class _Stopped(Exception):
@@ -159,6 +165,9 @@ class Run:
 
     def approve_topics(self, topics: list[Topic], prefs: Prefs) -> None:
         if self._move("topics", "planning"):
+            title_of = {image_id: topic.title for topic in topics for image_id in topic.image_ids}
+            self._remember(lambda library: library.correct(
+                replace(result, topic=title_of.get(result.image_id, result.topic)) for result in self.results))
             self._work(lambda: self._plan(topics, prefs), back_to="topics")
 
     def approve_items(self, keys: list[str]) -> None:
@@ -173,6 +182,12 @@ class Run:
             self.notice = str(error)
             return
         self._move("roadmap", "done")
+        for topic in self.topics:
+            days = [item.start for item in self.items
+                    if item.kind == "event" and item.key in keys and topic_of(item) == topic.title]
+            if days:
+                self._remember(lambda library: library.set_sessions(
+                    topic.image_ids, self.id, min(days), max(days), len(days)))
 
     def undo(self) -> None:
         self.notice = _undo(self._services, self.journal)
@@ -202,6 +217,7 @@ class Run:
     def _check_images(self) -> None:
         try:
             found = self._gate.list_images()
+            known = self._remember(lambda library: library.results(ref.id for ref in found)) or {}
             self.queue = [(ref.id, ref.name) for ref in found]
             for n, ref in enumerate(found):
                 self.busy = {ref.id}
@@ -210,14 +226,15 @@ class Run:
                     data = self._gate.read_bytes(ref.name)
                     text, reasons = self._services.check_image(data)
                     jpeg = prepare_image(data)
-                    cost = self.client.estimate(READER_MODEL, build_messages(jpeg, text),
-                                                max_tokens=request_options(READER_MODEL)["max_tokens"],
-                                                response_format=request_options(READER_MODEL)["response_format"])
+                    cost = 0.0 if ref.id in known else self.client.estimate(
+                        READER_MODEL, build_messages(jpeg, text),
+                        max_tokens=request_options(READER_MODEL)["max_tokens"],
+                        response_format=request_options(READER_MODEL)["response_format"])
                 except (AccessDenied, ValueError) as error:
                     self.skipped.append((ref.name, str(error)))
                     continue
                 self.pictures[ref.id] = Picture(ref.id, ref.name, ref.saved, text, reasons, jpeg, cost,
-                                                make_preview(jpeg))
+                                                make_preview(jpeg), ref.id in known)
         except (AccessDenied, SarvamError) as error:
             self._tell("")
             self.notice = str(error)
@@ -236,17 +253,19 @@ class Run:
             self._go("checking", "folder")
 
     def _read_images(self) -> None:
-        """Sends a few images in each call, and several calls at the same time."""
+        """Sends a few images in each call, and several calls at the same time. Ones read before aren't sent."""
         wanted = [p for p in self.pictures.values() if p.id in self.ticked]
         self.queue, self.busy = [(p.id, p.name) for p in wanted], set()
+        known = self._remember(lambda library: library.results(p.id for p in wanted)) or {}
+        self.results += known.values()
         gate, lock = self._gate, threading.Lock()
-        done = failures = 0
+        done, failures, unsaved = len(known), 0, False
         problem: Exception | None = None
         ended_early = False
-        self._tell("Reading images with gemma4", 0, len(wanted))
+        self._tell("Reading images with gemma4", done, len(wanted))
 
         def read(group: list[Picture]) -> None:
-            nonlocal done, failures, problem, ended_early
+            nonlocal done, failures, problem, ended_early, unsaved
             if self.stage == "stopped":
                 return
             with lock:
@@ -266,8 +285,10 @@ class Run:
                 return
             with lock:
                 for p in group:
-                    if isinstance(found[p.id], ReadResult):
-                        self.results.append(found[p.id])
+                    if isinstance(result := found[p.id], ReadResult):
+                        self.results.append(result)
+                        kept = self._remember(lambda library: library.add(result, p.saved, p.text, p.jpeg) or True)
+                        unsaved |= not kept
                     else:
                         self.skipped.append((p.name, str(found[p.id])))
                 down = [e for e in found.values() if isinstance(e, (SarvamError, BudgetExceeded))
@@ -283,12 +304,14 @@ class Run:
             self._changed()
 
         with ThreadPoolExecutor(max_workers=CALLS_AT_ONCE) as pool:
-            list(pool.map(read, batches(wanted, size=lambda p: len(p.jpeg))))
+            list(pool.map(read, batches([p for p in wanted if p.id not in known], size=lambda p: len(p.jpeg))))
         self._tell("")
         if ended_early:
             self.notice = f"Reading ended early. {problem}"
         elif problem and not self.results:
             self.notice = str(problem)
+        elif unsaved:
+            self.notice = "Some screenshots could not be saved on this Mac, so Kal won't find them later."
         place = {image_id: n for n, (image_id, _) in enumerate(self.queue)}
         self.results.sort(key=lambda result: place[result.image_id])  # calls finish in any order
         self.topics = group_topics(self.results)
@@ -329,11 +352,22 @@ class Run:
         self.schedule = build_schedule(roadmap.steps, prefs, self._services.now())
         self.items = make_items(topics, roadmap.steps, self.schedule)
         self.roadmap, self.topics = roadmap, topics
+        images = {topic.id: topic.image_ids for topic in topics}
+        for step in roadmap.steps:
+            self._remember(lambda library: library.set_plan(images[step.topic_id], step.outcome, step.resources))
         if roadmap.missing:
             left = [topic.title for topic in topics if topic.id in roadmap.missing]
             self.notice = f"Not planned, so not in this roadmap: {', '.join(left)}. {roadmap.problem}"
         self.ticked, self.over_limit = within_limit(self.items, MAX_ITEMS)
         self._go("planning", "roadmap")
+
+    def _remember(self, use: Callable[[Library], object]):
+        """Uses the saved library. A run goes on without it, because it is only for finding things later."""
+        try:
+            return use(self._services.library)
+        except LibraryError as error:
+            log.warning("%s", error)
+            return None
 
     def _work(self, job: Callable[[], None], back_to: str) -> None:
         def safely():
@@ -397,9 +431,15 @@ def undo_last(services: Services) -> str:
 
 def _undo(services: Services, journal: Path) -> str:
     try:
-        return f"Removed {undo(services.make_store(), journal)} items."
+        message = f"Removed {undo(services.make_store(), journal)} items."
     except StoreError as error:
         return str(error)
+    if not _added(journal):
+        try:
+            services.library.clear_sessions(journal.stem)
+        except LibraryError as error:
+            log.warning("%s", error)
+    return message
 
 
 def _added(journal: Path) -> int:

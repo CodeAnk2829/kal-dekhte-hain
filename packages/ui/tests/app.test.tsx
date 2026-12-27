@@ -72,6 +72,15 @@ test("the last roadmap can be undone", async () => {
 
 // Images
 
+test("images read before cost nothing and aren't sent again", async () => {
+  const plain = images.plain.map((image) => ({ ...image, known: true }));
+  const user = await open({ ...images, plain });
+  expect(screen.getAllByText("Read before, not sent again")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Use ticked images" })).toBeTruthy();
+  await user.click(screen.getByLabelText("bank.png"));
+  expect(screen.getByRole("button", { name: "Send ticked images" })).toBeTruthy();
+});
+
 test("only ticked images are sent, and private ones start unticked", async () => {
   const user = await open(images);
   const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
@@ -317,6 +326,6 @@ test("a failed action keeps the page and explains", async () => {
 test("text from images and websites is shown, never run", async () => {
   const bad = "<img src=x onerror=alert(1)>";
   await open({ ...roadmap, fits: [{ ...roadmap.fits[0]!, title: bad, outcome: bad }] }, { notice: bad });
-  expect(document.querySelector("img")).toBeNull();
+  expect(document.querySelector("main img")).toBeNull();
   expect(screen.getAllByText(bad).length).toBeGreaterThanOrEqual(3);
 });
