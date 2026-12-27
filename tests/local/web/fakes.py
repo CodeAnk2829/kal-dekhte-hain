@@ -34,6 +34,8 @@ class FakeClient:
         self.images, self.budget = images, FakeBudget()
         self.read, self.planner_requests, self.before_reply = [], [], lambda: None
         self.hours, self.planner_error, self.reader_calls = 2, None, 0
+        self.kal_error, self.wanted = None, {}  # what Kal searches for
+        self.said, self.spoken, self.speech_error = ("ranking rows", "en-IN"), [], None
 
     def estimate(self, *_, **__):
         return 0.1
@@ -55,6 +57,8 @@ class FakeClient:
             reply = {"screenshots": [{"screenshot": label, **reply} for label, reply in zip(labels, replies)]
                      } if labels else replies[0]
             return ChatResult(json.dumps(reply), [], "stop", 0.02)
+        if messages[0]["content"].startswith("You are Kal"):
+            return self._kal(messages)
         self.planner_requests.append(json.loads(json.dumps(messages)))
         if self.planner_error:
             raise self.planner_error
@@ -63,6 +67,32 @@ class FakeClient:
         steps = [{"topic_id": t["id"], "hours": self.hours, "outcome": f"Explain {t['title']}.",
                   "resources": [{"url": FOUND, "why": "Clear."}]} for t in json.loads(messages[1]["content"])["topics"]]
         return ChatResult("", [call("submit_roadmap", {"steps": steps})], "tool_calls", 0.02)
+
+    def _kal(self, messages):
+        """Searches for the question's own words, then shows every match."""
+        if self.kal_error:
+            raise self.kal_error
+        if messages[-1]["role"] != "tool":
+            wanted = {"meaning": "", "words": messages[-1]["content"].split(), "category": "", "saved_from": "",
+                      "saved_to": ""} | self.wanted
+            return ChatResult("", [call("find_screenshots", wanted)], "tool_calls", 0.01)
+        found = [match["number"] for match in json.loads(messages[-1]["content"])["possible_matches"]]
+        reply = {"matches": [{"number": n, "why": "", "fits": True} for n in found], "message": f"Found {len(found)}."}
+        return ChatResult("", [call("show_screenshots", reply)], "tool_calls", 0.01)
+
+    def embed(self, model, texts):
+        return [[1.0, 0.0] for _ in texts]
+
+    def hear(self, wav, seconds):
+        if self.speech_error:
+            raise self.speech_error
+        return self.said
+
+    def speak(self, text, language):
+        if self.speech_error:
+            raise self.speech_error
+        self.spoken.append((text, language))
+        return b"RIFF sound"
 
 
 class FakeStore:
@@ -144,6 +174,20 @@ class AppRun:
         reply = self.post(action, **sent)
         assert reply.status_code == 200, reply.text
         return self.page
+
+    def ask(self, question):
+        reply = self.browser.post("/api/chat/ask", json={"question": question})
+        assert reply.status_code == 200, reply.text
+        return reply.json()
+
+    def details(self, name):
+        return self.browser.get(f"/api/saved/{self.image_id(name)}")
+
+    def restart_app(self):
+        """As if it was closed and opened again."""
+        self.app = create_app(self.services, "secret")
+        self.browser = browser(self.app)
+        self.browser.get("/?token=secret")
 
     def image_id(self, name):
         return hashlib.sha256((self.folder / name).read_bytes()).hexdigest()[:16]

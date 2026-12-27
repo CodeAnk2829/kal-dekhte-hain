@@ -5,7 +5,8 @@
 from pydantic.json_schema import models_json_schema
 
 from ..paths import ROOT
-from .state import Action, ImagesChosen, ItemsChosen, State, TopicsChosen
+from .state import (Action, ChatState, Forget, Heard, ImagesChosen, ItemsChosen, Question, SavedDetails, Speak, State,
+                    TopicsChosen)
 
 FILE = ROOT / "packages/ui/src/api-types.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null"}
@@ -29,7 +30,8 @@ def _type(schema: dict) -> str:
 
 def typescript() -> str:
     _, schema = models_json_schema([(model, "serialization") for model in
-                                    (State, Action, ImagesChosen, TopicsChosen, ItemsChosen)])
+                                    (State, Action, ImagesChosen, TopicsChosen, ItemsChosen, ChatState, Question,
+                                     SavedDetails, Forget, Heard, Speak)])
     parts = ["// Made from apps/local/src/local_app/web/state.py. Don't edit it here.\n"
              "// To make it again: uv run python -m local_app.web.types\n"]
     for name, model in schema["$defs"].items():

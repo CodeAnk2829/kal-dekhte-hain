@@ -119,6 +119,8 @@ Your Mac looks for private content such as one-time codes, passwords and bank de
 2. Untick anything you don't want to send to Sarvam.
 3. Press **Send ticked images**. What it should cost at most is shown beside the button.
 
+Images marked **Read before** were read in an earlier run. They cost nothing and aren't sent again, but they are used only if you tick them.
+
 ![The image approval page, with a bank message set apart as private and unticked](images/images.png)
 
 ### 3. Topics
@@ -160,15 +162,41 @@ Topics that don't fit before your deadline are listed separately and won't be ad
 
 Open Calendar and Reminders. Your items are in a calendar and a list, both called **Study Roadmap**, with the goal and links in the notes.
 
-The same screenshots and details are below. They aren't saved: they go when you start another run or close the app.
+The same screenshots and details are below. Kal can find them again later.
 
 Press **Start another** for a new roadmap. To close the app, press Control-C in Terminal. Items you added stay.
+
+## Ask Kal
+
+**Ask Kal** is at the top of every page. It finds screenshots that were read in this run or an earlier one.
+
+1. Describe the screenshot in any language, for example "What did I save this week?" or "woh AI wala post dikhao".
+2. Click a result to see its details, study dates and resources.
+3. Ask a follow-up, such as "only the ones from Friday".
+
+![A question in Hindi in the chat, answered in Hindi with the screenshot that fits](images/kal.png)
+
+### Ask by speaking
+
+1. Press the microphone next to **Ask**. The first time, your browser asks whether this page may use it.
+2. Ask your question in your own language. Kal stops listening when you pause, or press **Done**. **Cancel** throws the recording away.
+3. Your words appear in the chat, and Kal answers and reads the answer out.
+
+To have a typed question's answer read out, press **Read aloud** under it. To keep Kal quiet, untick **Read out answers when I speak**. Kal can read out English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
+
+Reading out costs the most: about ₹0.30 for 100 letters. A 5-second question costs about ₹0.04. Hearing the same answer again is free until you clear the chat.
+
+### What to expect
+
+Kal can miss a screenshot or show one that doesn't fit. Try a name or a word from the post if it does. The first question after new screenshots takes a little longer, because Kal has to prepare them for searching.
+
+The chat is forgotten when you press **Clear chat** or close the app. Your screenshots stay. To remove one, open it in the chat and press **Remove from Kal**. Your own file isn't touched.
 
 ## Stop, undo and spending
 
 - **Stop** is at the top right while a run is going. It ends access to your folder, and nothing more is sent. A request already on its way may still be charged.
 - **Undo** on the last page removes everything that run added. If you closed the app, open it again and press **Undo last roadmap** on the first page. Items you moved out of Study Roadmap are left alone.
-- **Spending** is shown at the top right. A run stops at ₹25 and all runs together at ₹900, before GST. The ten demo posts cost about ₹1. Planning 25 topics cost about ₹3, plus the reading.
+- **Spending** is shown at the top right. A run or a chat stops at ₹25, and everything together at ₹900, before GST. The ten demo posts cost about ₹1. Planning 25 topics cost about ₹3, plus the reading.
 
 ## If something goes wrong
 
@@ -182,12 +210,15 @@ Press **Start another** for a new roadmap. To close the app, press Control-C in 
 | "Forbidden" in the browser | Open the full address shown in Terminal, including the part after `token=`. |
 | "No images found in that folder" | Pick the folder that holds the images themselves, not the one above it. |
 | "There is no access to Calendars" or "Reminders" | Open System Settings > Privacy & Security, choose Calendars or Reminders, and give Terminal full access. Then try again. |
+| "This page may not use the microphone" | Allow the microphone in your browser, next to the address. Then press the microphone again. |
+| "The microphone sent no sound" | Open System Settings > Privacy & Security > Microphone and turn on your browser. Also check that the right microphone is chosen. |
 | "Skipped" next to an image | That image was left out, for the reason shown. The rest carry on. |
 | "No good resource found" | The planner found nothing it could use for that topic. Search for it yourself, or try again with a clearer title. |
 | "Nothing fits before your deadline" | Press **Start again**, then choose a later deadline or more hours a week. |
 | "The planner did not finish a roadmap in time" | Press **Plan my roadmap** again. If it happens twice, keep fewer topics. |
 | "Not planned, so not in this roadmap" | The rest of the roadmap is fine. Make another one later for the topics named. |
-| "This run has reached its limit" | Start again with fewer images or topics. |
+| "This run or chat has reached its limit" | Start again with fewer images or topics. In the chat, press **Clear chat**. |
+| "Kal couldn't work out an answer" | Ask in another way, with a name or word from the post. |
 
 ## Your data
 
@@ -195,10 +226,16 @@ Press **Start another** for a new roadmap. To close the app, press Control-C in 
 |---|---|
 | Screenshots you tick | Sarvam, to be read |
 | Screenshots you don't tick | Nowhere. They stay on your Mac. |
-| Topic titles, categories and summaries | Sarvam, to plan the roadmap |
+| Topic titles, categories and summaries | Sarvam, to plan the roadmap and to find screenshots by meaning |
+| Your questions to Kal, and short descriptions of the ten best matches | Sarvam, to answer you |
+| The recording when you speak to Kal | Sarvam, to turn it into text. The app doesn't save it. |
+| Kal's answer, when it is read out | Sarvam, to turn it into speech. The app keeps the sound only until you clear the chat or close the app. |
+| A copy of each screenshot that was read, its details and the text your Mac read in it | `runs/library.db` in the project |
 | Search words based on your topics | Tavily |
 | API keys | Your Mac's Keychain, and each service gets only its own key |
 | Your spending total and a list of what was added | The `runs` folder in the project |
 | Search results | The `.cache` folder in the project |
 
 Git ignores `runs` and `.cache`, so they aren't published with the code.
+
+To make Kal forget everything, close the app and delete `runs/library.db`. Don't delete the rest of `runs`: it holds your spending total and what **Undo last roadmap** needs.

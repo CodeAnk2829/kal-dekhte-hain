@@ -1,7 +1,7 @@
 // The screenshots that were read: a grid, and the details of the one that is open.
 import { useEffect, useRef, useState } from "react";
 import { imageUrl } from "../api";
-import type { PlanStep, ShotDetails } from "../api-types";
+import type { Link, PlanStep, ShotDetails } from "../api-types";
 import { count, day, longDay } from "../format";
 import { Genre, Links } from "./parts";
 
@@ -36,7 +36,7 @@ export function Shots({ shots, steps, start = "", studied }: ShotsProps) {
     if (open) {
       box.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
       const top = box.current?.getBoundingClientRect().top ?? 0;
-      if (top < 0 || top > window.innerHeight / 2) window.scrollTo(0, top + window.scrollY - 20);
+      if (top < 0 || top > window.innerHeight / 2) window.scrollTo(0, top + window.scrollY - 88); // below the bar
     } else if (was) {
       window.scrollTo(0, before.current.scroll);
       box.current?.querySelector<HTMLElement>(`[data-shot="${was}"]`)?.focus({ preventScroll: true });
@@ -77,6 +77,7 @@ export function Shots({ shots, steps, start = "", studied }: ShotsProps) {
       </div>
     );
   }
+  const step = steps.find((step) => step.title === shot.topic);
   return (
     <div ref={box}>
       <div className="through">
@@ -88,7 +89,7 @@ export function Shots({ shots, steps, start = "", studied }: ShotsProps) {
         <button disabled={at === 0} onClick={() => show(listed[at - 1]!.id)}>Previous</button>
         <button disabled={at === listed.length - 1} onClick={() => show(listed[at + 1]!.id)}>Next</button>
       </div>
-      <Details shot={shot} step={steps.find((step) => step.title === shot.topic)} studied={studied}
+      <Details shot={shot} study={step ? studied(step) : "Not in your roadmap"} goal={step?.outcome} links={step?.links}
         others={shots.filter((other) => shot.topic && other.topic === shot.topic && other !== shot)} onOpen={show} />
     </div>
   );
@@ -111,13 +112,15 @@ function Filters({ shots, only, onPick }: { shots: ShotDetails[]; only: string; 
 
 interface DetailsProps {
   shot: ShotDetails;
-  step?: PlanStep;
+  /** When it is studied */
+  study: string;
+  goal?: string;
+  links?: Link[];
   others: ShotDetails[];
-  studied: (step: PlanStep) => string;
   onOpen: (id: string) => void;
 }
 
-function Details({ shot, step, others, studied, onOpen }: DetailsProps) {
+export function Details({ shot, study, goal, links, others, onOpen }: DetailsProps) {
   return (
     <article className="one">
       <a href={imageUrl(shot.id)} target="_blank" rel="noopener">
@@ -135,10 +138,10 @@ function Details({ shot, step, others, studied, onOpen }: DetailsProps) {
           {shot.author && <div><dt>Posted by</dt><dd>{shot.author}</dd></div>}
           {/* not a link to click: it came from the picture, and nobody has checked it */}
           {shot.link && <div><dt>Link in post</dt><dd>{shot.link}</dd></div>}
-          <div><dt>Study</dt><dd>{step ? studied(step) : "Not in your roadmap"}</dd></div>
-          {step && <div><dt>Goal</dt><dd>{step.outcome}</dd></div>}
+          <div><dt>Study</dt><dd>{study}</dd></div>
+          {goal && <div><dt>Goal</dt><dd>{goal}</dd></div>}
         </dl>
-        {step && <><h3>Resources</h3><Links links={step.links} /></>}
+        {links && <><h3>Resources</h3><Links links={links} /></>}
         {others.length > 0 && <><h3>Also saved on this topic</h3><ShotButtons shots={others} onOpen={onOpen} /></>}
       </div>
     </article>
@@ -159,7 +162,7 @@ export function ShotButtons({ shots, onOpen }: { shots: ShotDetails[]; onOpen: (
   );
 }
 
-const range = (from: string, to: string) => (day(from) === day(to) ? day(from) : `${day(from)} to ${day(to)}`);
+export const range = (from: string, to: string) => (day(from) === day(to) ? day(from) : `${day(from)} to ${day(to)}`);
 
 /** On the roadmap, before anything is added */
 export const planned = (step: PlanStep) =>

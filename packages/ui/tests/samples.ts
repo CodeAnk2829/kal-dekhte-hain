@@ -1,4 +1,4 @@
-import type { DonePage, FolderPage, ImagesPage, PlanStep, RoadmapPage, ShotDetails, State, TopicsPage, WorkingPage } from "../src/api-types";
+import type { ChatState, DonePage, FolderPage, ImagesPage, PlanStep, RoadmapPage, SavedDetails, ShotDetails, State, TopicsPage, WorkingPage } from "../src/api-types";
 
 export const stateOf = (page: State["page"], more: Partial<State> = {}): State => ({
   run: "r1", version: 1, notice: "",
@@ -18,8 +18,8 @@ export const working: WorkingPage = {
 
 export const images: ImagesPage = {
   kind: "images", most: 0.3, ticked: ["a", "b"], skipped: [{ name: "bad.png", why: "too big" }],
-  flagged: [{ id: "p", name: "bank.png", reasons: ["bank details"] }],
-  plain: [{ id: "a", name: "one.png", reasons: [] }, { id: "b", name: "two.png", reasons: [] }],
+  flagged: [{ id: "p", name: "bank.png", reasons: ["bank details"], known: false }],
+  plain: [{ id: "a", name: "one.png", reasons: [], known: false }, { id: "b", name: "two.png", reasons: [], known: false }],
 };
 
 export const topics: TopicsPage = {
@@ -72,4 +72,13 @@ export const done: DonePage = {
   kind: "done", added: 3, events: 2, reminders: 1, not_added: ["SQL"], shots,
   steps: roadmap.fits.map((step, n) => ({ ...step, items: step.items.map((item) => ({ ...item, ticked: n === 0 })) })),
   first: { title: "Hash rings", start: "2027-01-04T19:00:00", end: "2027-01-04T20:00:00" },
+};
+
+export const chat: ChatState = { turns: [], saved: 4, longest_question: 300, problem: "" };
+export const found: ChatState = {
+  ...chat, turns: [{ question: "SQL wala post", message: "2 screenshots mile.", words_only: false, can_speak: true, shots: [shots[1]!, shots[2]!] }],
+};
+export const saved: SavedDetails = {
+  shot: { ...shots[1]!, topic: "" }, goal: "Explain SQL.", links: [{ title: "A guide", url: "https://site.example/guide", why: "Clear." }],
+  first: "2027-01-04T19:00:00", last: "2027-01-06T19:00:00", sessions: 2, others: [{ ...shots[2]!, topic: "" }],
 };
