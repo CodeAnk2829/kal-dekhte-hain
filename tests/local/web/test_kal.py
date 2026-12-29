@@ -210,6 +210,14 @@ def test_a_spoken_question_is_answered_and_read_out(app_run):
     assert app_run.client.spoken == [("Found 1.", "en-IN")]
 
 
+def test_the_language_that_was_heard_is_the_language_of_the_answer(app_run):
+    app_run.go_to_topics(["study.png", "sql.png"])
+    chat = app_run.browser.post("/api/chat/ask", json={"question": "ranking rows", "heard": "hi-IN"}).json()
+    assert chat["turns"][0]["message"] == "यह मिला।"
+    assert app_run.browser.post("/api/chat/speak", json={"turn": 0}).status_code == 200
+    assert app_run.client.spoken == [("यह मिला।", "hi-IN")]
+
+
 @pytest.mark.parametrize("turn", [-1, 0, 5])
 def test_only_answers_that_exist_can_be_read_out(app_run, turn):
     assert app_run.browser.post("/api/chat/speak", json={"turn": turn}).status_code == 404

@@ -133,7 +133,7 @@ A later run planned 25 made-up topics at once: 23 had a well-known source, all 2
 | Showed nothing when nothing fits | 1 of 6 | 6 of 6 | 2 of 2 | 80% |
 | Answered in the question's language | 27 of 30 | 22 of 30 | 8 of 10 | 95% |
 
-Kal was improved using the first 30 questions, so the 10 new ones are the fairer check, but they are few. In this test Kal often answered English questions in Hinglish. That has been changed since, but not yet tested with the real models. A question cost about 3 paise. Real screenshots may be harder than these made-up ones.
+Kal was improved using the first 30 questions, so the 10 new ones are the fairer check, but they are few. In this test Kal often answered English questions in Hinglish. Since then, the app works out the language of each question itself, checks the answer, and has it rewritten if it is in another language. In a check of 14 questions that changed language every time, all 14 answers were in the right one. That run missed one saved post, and four answers named posts by numbers the app doesn't show, which has been changed since. A question cost about 3 paise. Real screenshots may be harder than these made-up ones.
 
 ## Known limits
 
@@ -214,6 +214,8 @@ Needs a Tavily key, see the setup section. `uv run python -m evals.planner.run` 
 ## Test Kal
 
 `uv run python -m evals.kal.run` shows the highest possible cost of 40 questions about 40 made-up screenshots, and sends nothing. Add `--yes` to run it. The questions are in English, Hindi, Hinglish and four other Indian languages, and some have no right answer. It also compares searching by word, by meaning and both. Results are saved in `runs/kal/`.
+
+`uv run python -m evals.kal.languages` checks only the language of the answers, with 14 questions in two chats that change language every time. It costs at most ₹3 with `--yes`, and saves its results in `runs/kal-languages/`.
 
 `uv run python -m evals.voice.run` checks the speech models in the same way: it shows the cost first, and `--yes` runs it. Sarvam speaks six questions in six languages, then turns them back into text. It costs at most ₹2, and the last run cost ₹0.68. The recordings and results are saved in `runs/voice/`.
 

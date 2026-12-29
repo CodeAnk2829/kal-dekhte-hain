@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 import pytest
 
-from agent.library.kal import Chat, answer
+from agent.library.kal import NUMBERED, Chat, answer
 from agent.library.store import Library
 from agent.models import ReadResult
 from agent.sarvam_api.budget import BudgetExceeded
@@ -209,13 +209,21 @@ def test_a_year_that_was_asked_for_or_is_still_to_come_is_kept(library, question
 
 
 @pytest.mark.parametrize("message", [
-    "Screenshot 1 is about hashing.", "The best is number 2.", "Here: 1. Hashing 2. Nodes", "यह रहा"])
-def test_a_clumsy_message_gets_one_more_try_but_is_better_than_none(library, message):
-    assert answer(Sarvam(find(), show(1, message=message), show(1, message="Found it.")), library, "hash ring", [],
-                  TODAY).message == "Found it."
+    "Screenshot 1 is about hashing.", "The best is number 2.", "Here: 1. Hashing 2. Nodes", "N1 and N2 are about hashing.", "The 1st post fits."])
+def test_a_message_with_numbers_is_rewritten_but_is_better_than_none(library, message):
+    assert answer(Sarvam(find(), show(1, message=message), "Found it."), library, "hash ring", [], TODAY).message == "Found it."
     client = Sarvam(find(), show(1, message=message))
     turn = answer(client, library, "hash ring", [], TODAY)
-    assert turn.message == message and len(turn.ids) == 1 and len(client.requests) == 3
+    assert turn.message == message and len(turn.ids) == 1 and len(client.requests) == 4
+
+
+@pytest.mark.parametrize("message,named", [
+    ("N1 aur N2 dono load balancing se related hain.", True), ("1 नंबर का पोस्ट टोकन बकेट के बारे में है", True),
+    ("1-வது பதிவு SQL பற்றியது", True), ("1-st पोस्ट token bucket के बारे में है", True), ("पोस्ट 1 यही है", True),
+    ("2 पोस्ट मिले, 24 दिसंबर को", False), ("Aapne 25 December ko 3 posts save kiye the.", False), ("Saved on 1st December 2026", False),
+    ("Found 2 screenshots, 10 posts and 2026-12-25.", False), ("25-ம் தேதி சேமித்த பதிவு", False), ("Compares HTTP/2 and Python 3.13", False)])
+def test_notices_a_match_named_by_its_number_in_any_language(message, named):
+    assert bool(NUMBERED.search(message)) == named
 
 
 @pytest.mark.parametrize("question,message", [
@@ -226,12 +234,60 @@ def test_a_good_message_is_accepted_at_once(library, question, message):
     assert answer(client, library, question, [], TODAY).message == message and len(client.requests) == 2
 
 
-def test_a_hindi_question_needs_a_hindi_answer(library):
-    client = Sarvam(find(), show(1, message="Sorry, nothing."), show(1, message="यह मिला।"))
-    assert answer(client, library, "हैशिंग वाला पोस्ट", [], TODAY).message == "यह मिला।"
-    assert json.loads(client.requests[-1][-1]["content"])["question"] == "हैशिंग वाला पोस्ट"
+# The language of the answer
+
+@pytest.mark.parametrize("question,wrong,right,language", [
+    ("What did I save?", "Aapke paas ek post hai.", "You saved one post.", "English"),
+    ("हैशिंग वाला पोस्ट", "Aapke paas ek post hai.", "यह मिला।", "Hindi"),
+    ("SQL பற்றிய பதிவு", "Aapke paas ek post hai.", "இதோ", "Tamil"),
+    ("maine kya save kiya", "You saved one post.", "Aapke paas ek post hai.", "Hinglish")])
+def test_an_answer_in_another_language_is_translated(library, question, wrong, right, language):
+    client = Sarvam(find(), show(1, message=wrong), right)
+    turn = answer(client, library, question, [], TODAY)
+    assert turn.message == right and len(turn.ids) == 1
+    asked = client.requests[-1]
+    assert len(client.requests) == 3 and language in asked[0]["content"] and asked[-1]["content"] == wrong
 
 
-def test_an_english_question_needs_an_english_answer(library):
-    client = Sarvam(find(), show(1, message="Aapke paas ek post hai."), show(1, message="You saved one post."))
+def test_saying_no_is_translated_too(library):
+    client = Sarvam([call("cannot_help", {"language": "English", "message": "Main sirf screenshots dhoondh sakta hoon, yeh nahi."})],
+                    "I can only find screenshots.")
+    assert answer(client, library, "Add it to my calendar", [], TODAY).message == "I can only find screenshots."
+
+
+@pytest.mark.parametrize("bad", ["Yeh aapka post hai.", "", "Screenshot 1 is the one you saved.", BadOutput("cut off")])
+def test_a_bad_translation_gets_one_more_try(library, bad):
+    client = Sarvam(find(), show(1, message="Aapke paas ek post hai."), bad, "You saved https://evil.example/x one post.")
     assert answer(client, library, "What did I save?", [], TODAY).message == "You saved one post."
+
+
+@pytest.mark.parametrize("error", [SarvamError("down"), BudgetExceeded("limit"), BadOutput("cut off")])
+def test_without_a_translation_the_answer_is_still_shown(library, error):
+    client = Sarvam(find(), show(1, message="Aapke paas ek post hai."), error)
+    turn = answer(client, library, "What did I save?", [], TODAY)
+    assert turn.message == "Aapke paas ek post hai." and len(turn.ids) == 1
+
+
+def told(client):
+    """The language that the model was told to answer in, at each step."""
+    first, second = client.requests[:2]
+    tool, = client.options[1][1]["tools"]
+    return (first[0]["content"].splitlines()[-1], json.loads(second[-1]["content"])["answer_in"],
+            tool["function"]["parameters"]["properties"]["message"]["description"])
+
+
+@pytest.mark.parametrize("question,heard,language", [
+    ("What did I save?", "", "English"), ("Token bucket वाला post दिखाओ।", "hi-IN", "Hindi"), ("Kafka", "te-IN", "Telugu")])
+def test_the_model_is_told_the_language_at_every_step(library, question, heard, language):
+    client = Sarvam(find(), show(1), "x")
+    answer(client, library, question, [], TODAY, heard=heard)
+    assert all(language in text for text in told(client))
+
+
+def test_each_question_in_one_chat_sets_its_own_language(library):
+    hindi, english, tamil = "यह मिला।", "Here is the post you saved.", "இதோ உங்கள் பதிவு"
+    client = Sarvam(find(), show(1, message=hindi), find(), show(1, message=english), find(), show(1, message=tamil))
+    chat = Chat(library, lambda: client, lambda: datetime(2026, 12, 27, 9))
+    said = [chat.ask("हैशिंग वाला पोस्ट"), chat.ask("Show me the one about hashing"), chat.ask("hashing", "ta-IN")]
+    assert [turn.message for turn in said] == [hindi, english, tamil] and len(client.requests) == 6
+    assert said[2].heard == "ta-IN" and [turn.spoken_in for turn in said] == ["hi-IN", "en-IN", "ta-IN"]

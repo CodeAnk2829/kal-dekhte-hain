@@ -59,6 +59,8 @@ class FakeClient:
             return ChatResult(json.dumps(reply), [], "stop", 0.02)
         if messages[0]["content"].startswith("You are Kal"):
             return self._kal(messages)
+        if messages[0]["content"].startswith("Rewrite the message in Hindi"):
+            return ChatResult("यह मिला।", [], "stop", 0.01)
         self.planner_requests.append(json.loads(json.dumps(messages)))
         if self.planner_error:
             raise self.planner_error

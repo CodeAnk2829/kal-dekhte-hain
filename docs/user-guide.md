@@ -174,13 +174,15 @@ Press **Start another** for a new roadmap. To close the app, press Control-C in 
 2. Click a result to see its details, study dates and resources.
 3. Ask a follow-up, such as "only the ones from Friday".
 
+Kal answers in the language of each question, and you can change language at any time. Hindi typed in English letters gets an answer in English letters. If your question is only a name, such as "Pinecone", Kal may have to guess the language.
+
 ![A question in Hindi in the chat, answered in Hindi with the screenshot that fits](images/kal.png)
 
 ### Ask by speaking
 
 1. Press the microphone next to **Ask**. The first time, your browser asks whether this page may use it.
 2. Ask your question in your own language. Kal stops listening when you pause, or press **Done**. **Cancel** throws the recording away.
-3. Your words appear in the chat, and Kal answers and reads the answer out.
+3. Your words appear in the chat, and Kal answers in the language you spoke and reads the answer out.
 
 To have a typed question's answer read out, press **Read aloud** under it. To keep Kal quiet, untick **Read out answers when I speak**. Kal can read out English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
 
