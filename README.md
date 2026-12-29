@@ -6,7 +6,7 @@ This Mac agent makes that tomorrow happen. It reads the screenshots you choose, 
 
 Built for a Sarvam hackathon. `gemma4` reads the screenshots, `sarvam-105b` plans the roadmap and answers as Kal, and `embeddinggemma-2` helps find screenshots by meaning, and `saaras:v4` and `bulbul:v3` let you talk to Kal, all through the Sarvam API.
 
-https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
+https://github.com/user-attachments/assets/e30c4b99-710c-4000-82a5-e1d2ebf46ed7
 
 **[See the project page](https://codeank2829.github.io/kal-dekhte-hain/)**
 
