@@ -1,16 +1,16 @@
-// Kal's chat: a question in any language, and the saved screenshots that fit it.
+// Kal's chat: a question in any language, the saved screenshots that fit it, and what is known about them.
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { askKal, clearChat, forgetSaved, getChat, getSaved, hear, imageUrl, LOST, speech } from "../api";
-import type { ChatState, SavedDetails, ShotDetails } from "../api-types";
-import { count, day } from "../format";
+import type { ChatState, SavedDetails, ShotDetails, TopicFacts } from "../api-types";
+import { clock, count, day } from "../format";
 import body from "../images/kal-body.webp";
 import curious from "../images/kal-curious.webp";
 import head from "../images/kal-head.webp";
 import { play, record, type Recording, wake } from "../voice";
-import { Genre } from "./parts";
-import { Details, range } from "./Shots";
+import { Genre, Links, StudyTimes } from "./parts";
+import { Details } from "./Shots";
 
-const EXAMPLES = ["What did I save this week?", "woh AI wala post dikhao", "इंटरव्यू की तैयारी वाला पोस्ट दिखाओ"];
+const EXAMPLES = ["What am I studying this week?", "woh AI wala post dikhao", "इंटरव्यू की तैयारी के लिए क्या पढ़ूँ?"];
 const languageOf = (text: string) => (/[\u0900-\u097f]/.test(text) ? "hi" : undefined);
 
 interface ButtonProps {
@@ -214,7 +214,7 @@ export function Kal({ open, onClose, page, onSpent }: KalProps) {
     <aside className="chat" id="chat" aria-label="Ask Kal" hidden={!open} onKeyDown={press}>
       <header>
         <img src={head} alt="" />
-        <div><h2>Kal</h2><p>Finds your screenshots</p></div>
+        <div><h2>Kal</h2><p>Your posts and study plan</p></div>
         {talking && !shown && !asking && !voice && <button className="quiet" onClick={clear}>Clear chat</button>}
         <button className="quiet icon" aria-label="Close" onClick={onClose}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
@@ -244,6 +244,7 @@ export function Kal({ open, onClose, page, onSpent }: KalProps) {
                   {turn.words_only && (
                     <p className="small">Searching by meaning didn't work this time, so I only looked for the words.</p>
                   )}
+                  {turn.facts.map((facts, n) => <Facts key={n} facts={facts} titled={turn.facts.length > 1} />)}
                   {turn.shots.length > 0 && <Finds shots={turn.shots} onOpen={show} />}
                 </div>
               </section>
@@ -267,7 +268,7 @@ export function Kal({ open, onClose, page, onSpent }: KalProps) {
               onCancel={() => { stopListening(); requestAnimationFrame(() => input.current?.focus()); }} />
           )}
           <div hidden={voice === "waiting" || voice === "listening"}>
-            <input ref={input} type="text" aria-label="Describe a screenshot" placeholder="Describe a screenshot"
+            <input ref={input} type="text" aria-label="Ask about your screenshots" placeholder="Ask about your screenshots"
               autoComplete="off" maxLength={chat?.longest_question} value={text}
               onChange={(event) => setText(event.target.value)} />
             <button className="icon mic" type="button" aria-label="Speak your question" disabled={asking || voice !== ""} onClick={listen}>
@@ -281,7 +282,7 @@ export function Kal({ open, onClose, page, onSpent }: KalProps) {
             <input type="checkbox" checked={aloud} onChange={(event) => { setAloud(event.target.checked); if (!event.target.checked) hush(); }} />
             Read out answers when I speak
           </label>
-          <p>Your question, or the recording of it, and short descriptions go to Sarvam. Your images aren't sent again.</p>
+          <p>Your question or its recording goes to Sarvam, with details of the posts that may fit. Your images aren't sent again.</p>
         </form>
       )}
     </aside>
@@ -316,8 +317,8 @@ function Hello({ saved, onAsk }: { saved: number; onAsk: (question: string) => v
   return (
     <div className="hello">
       <img src={body} alt="" />
-      <h3>Which screenshot are you looking for?</h3>
-      <p>Type or say it in any language. I'll look through the {count(saved, "screenshot")} saved on this Mac.</p>
+      <h3>What would you like to know?</h3>
+      <p>Ask for a screenshot, what it says, its resources or when you study it, in any language. I'll look through the {count(saved, "screenshot")} saved on this Mac.</p>
       <div className="try">
         {EXAMPLES.map((example) => (
           <button key={example} lang={languageOf(example)} onClick={() => onAsk(example)}>{example}</button>
@@ -334,6 +335,31 @@ const NothingSaved = () => (
     <p>Pick a folder and send some images first. Once they have been read, you can ask me for them any time.</p>
   </div>
 );
+
+/** Answers with what is saved, so a date or a link is right even if Kal's sentence isn't. */
+function Facts({ facts: { title, planned, links, study, finish }, titled }: { facts: TopicFacts; titled: boolean }) {
+  return (
+    <section className="known">
+      {titled && <h3>{title}</h3>}
+      {study && (
+        <>
+          <h4>In your calendar</h4>
+          {study.length > 0 && <StudyTimes times={study} />}
+          {finish && <p>Reminder to finish it: {day(finish)}, {clock(finish)}</p>}
+          {!study.length && !finish && (
+            <p>{planned ? "Not yet. It has a plan, but no sessions were added." : "Not yet. Include it in your next roadmap to plan it."}</p>
+          )}
+        </>
+      )}
+      {links && (
+        <>
+          <h4>Resources</h4>
+          {planned ? <Links links={links} /> : <p>None yet. They are found when you include it in a roadmap.</p>}
+        </>
+      )}
+    </section>
+  );
+}
 
 function Finds({ shots, onOpen }: { shots: ShotDetails[]; onOpen: (id: string) => void }) {
   return (
@@ -374,7 +400,7 @@ function Saved({ saved, problem, onBack, onOpen, onRemove }: SavedProps) {
       </div>
       {problem && <p className="notice" role="alert">{problem}</p>}
       <Details shot={saved.shot} goal={saved.goal} links={saved.goal ? saved.links : undefined}
-        study={saved.sessions ? `${range(saved.first!, saved.last!)}, ${count(saved.sessions, "session")}` : "Not in your calendar"}
+        study={saved.study.length ? <StudyTimes times={saved.study} /> : "Not in your calendar"}
         others={saved.others} onOpen={onOpen} />
       <div className="forget">
         {sure ? (

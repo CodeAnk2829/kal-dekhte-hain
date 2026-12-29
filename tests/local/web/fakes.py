@@ -75,7 +75,7 @@ class FakeClient:
         if self.kal_error:
             raise self.kal_error
         if messages[-1]["role"] != "tool":
-            wanted = {"meaning": "", "words": messages[-1]["content"].split(), "category": "", "saved_from": "",
+            wanted = {"meaning": "", "words": messages[-1]["content"].split("The question now:\n")[-1].split(), "category": "", "saved_from": "",
                       "saved_to": ""} | self.wanted
             return ChatResult("", [call("find_screenshots", wanted)], "tool_calls", 0.01)
         found = [match["number"] for match in json.loads(messages[-1]["content"])["possible_matches"]]

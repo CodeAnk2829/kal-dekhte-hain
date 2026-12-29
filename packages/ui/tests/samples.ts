@@ -76,9 +76,9 @@ export const done: DonePage = {
 
 export const chat: ChatState = { turns: [], saved: 4, longest_question: 300, problem: "" };
 export const found: ChatState = {
-  ...chat, turns: [{ question: "SQL wala post", message: "2 screenshots mile.", words_only: false, can_speak: true, shots: [shots[1]!, shots[2]!] }],
+  ...chat, turns: [{ question: "SQL wala post", message: "2 screenshots mile.", words_only: false, can_speak: true, shots: [shots[1]!, shots[2]!], facts: [] }],
 };
 export const saved: SavedDetails = {
   shot: { ...shots[1]!, topic: "" }, goal: "Explain SQL.", links: [{ title: "A guide", url: "https://site.example/guide", why: "Clear." }],
-  first: "2027-01-04T19:00:00", last: "2027-01-06T19:00:00", sessions: 2, others: [{ ...shots[2]!, topic: "" }],
+  study: [4, 6].map((n) => ({ start: `2027-01-0${n}T19:00:00`, end: `2027-01-0${n}T20:00:00` })), others: [{ ...shots[2]!, topic: "" }],
 };

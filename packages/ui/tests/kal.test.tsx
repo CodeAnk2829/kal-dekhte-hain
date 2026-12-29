@@ -12,7 +12,7 @@ beforeEach(() => {
   sent.length = 0;
   replies = { "/api/state": () => stateOf(folder), "/api/chat": () => chat, "/api/chat/ask": () => found,
     "/api/chat/clear": () => chat, "/api/saved/b": () => saved,
-    "/api/saved/c": () => ({ ...saved, shot: saved.others[0], others: [saved.shot], sessions: 0, first: null, last: null, goal: "", links: [] }),
+    "/api/saved/c": () => ({ ...saved, shot: saved.others[0], others: [saved.shot], study: [], goal: "", links: [] }),
     "/api/saved/forget": () => ({ ...found, saved: 3, turns: [{ ...found.turns[0]!, shots: [found.turns[0]!.shots[1]!] }] }) };
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("fetch", async (path: string, options?: RequestInit) => {
@@ -30,7 +30,7 @@ async function open(page: State["page"] = folder) {
   await user.click(await screen.findByRole("button", { name: "Ask Kal" }));
   return user;
 }
-const box = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Describe a screenshot" });
+const box = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Ask about your screenshots" });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const later = <Kind,>() => {
   let give!: (value: Kind) => void;
@@ -93,7 +93,7 @@ test("a result opens its details, and going back returns to it", async () => {
   await screen.findByText("2 screenshots mile.");
   await user.click(document.querySelector('[data-find="b"]')!);
   const panel = within(await screen.findByRole("complementary", { name: "Ask Kal" }));
-  expect(await panel.findByText("Mon 4 Jan to Wed 6 Jan, 2 sessions")).toBeTruthy();
+  expect(await panel.findByText("7:00 pm to 8:00 pm", { exact: false, selector: "li:first-child" })).toBeTruthy();
   expect(panel.getByText("Explain SQL.")).toBeTruthy();
   expect(panel.getByRole("link", { name: "A guide" })).toBeTruthy();
   expect(document.activeElement).toBe(panel.getByRole("heading", { name: "SQL" }));
@@ -145,11 +145,42 @@ test("a search by words only says so", async () => {
   expect(await screen.findByText(/only looked for the words/)).toBeTruthy();
 });
 
+test("study times and resources are shown under the answer", async () => {
+  const facts = { title: "SQL", planned: true, links: saved.links, study: saved.study, finish: "2027-01-06T20:00:00" };
+  replies["/api/chat"] = () => ({ ...found, turns: [{ ...found.turns[0]!, facts: [facts] }] });
+  await open();
+  const known = await waitFor(() => document.querySelector<HTMLElement>(".known")!);
+  expect([...known.querySelectorAll(".times li")].map((li) => li.textContent)).toEqual(
+    ["Mon 4 Jan 7:00 pm to 8:00 pm", "Wed 6 Jan 7:00 pm to 8:00 pm"]);
+  expect(known.textContent).toContain("Reminder to finish it: Wed 6 Jan, 8:00 pm");
+  const link = within(known).getByRole("link", { name: "A guide" });
+  expect(link.getAttribute("href")).toBe("https://site.example/guide");
+  expect(link.getAttribute("rel")).toContain("noopener");
+  expect(known.querySelector("h3")).toBeNull(); // the screenshot below has the title
+});
+
+test("what isn't planned or added yet says what to do", async () => {
+  const none = { links: [], study: [], finish: null };
+  replies["/api/chat"] = () => ({ ...found, turns: [{ ...found.turns[0]!,
+    facts: [{ title: "SQL", planned: true, ...none }, { title: "Hash rings", planned: false, ...none }] }] });
+  await open();
+  const [sql, hash] = await waitFor(() => {
+    const all = [...document.querySelectorAll<HTMLElement>(".known")];
+    expect(all).toHaveLength(2);
+    return all;
+  });
+  expect(sql!.textContent).toContain("It has a plan, but no sessions were added");
+  expect(sql!.textContent).toContain("No good resource found");
+  expect(hash!.querySelector("h3")!.textContent).toBe("Hash rings");
+  expect(hash!.textContent).toContain("Include it in your next roadmap");
+  expect(hash!.textContent).toContain("None yet.");
+});
+
 test("the chat can be cleared", async () => {
   replies["/api/chat"] = () => found;
   const user = await open();
   await user.click(await screen.findByRole("button", { name: "Clear chat" }));
-  expect(await screen.findByText("Which screenshot are you looking for?")).toBeTruthy();
+  expect(await screen.findByText("What would you like to know?")).toBeTruthy();
   expect(sent[0]!.path).toBe("/api/chat/clear");
 });
 

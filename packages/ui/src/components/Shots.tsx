@@ -1,5 +1,5 @@
 // The screenshots that were read: a grid, and the details of the one that is open.
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { imageUrl } from "../api";
 import type { Link, PlanStep, ShotDetails } from "../api-types";
 import { count, day, longDay } from "../format";
@@ -113,7 +113,7 @@ function Filters({ shots, only, onPick }: { shots: ShotDetails[]; only: string; 
 interface DetailsProps {
   shot: ShotDetails;
   /** When it is studied */
-  study: string;
+  study: ReactNode;
   goal?: string;
   links?: Link[];
   others: ShotDetails[];
@@ -162,7 +162,7 @@ export function ShotButtons({ shots, onOpen }: { shots: ShotDetails[]; onOpen: (
   );
 }
 
-export const range = (from: string, to: string) => (day(from) === day(to) ? day(from) : `${day(from)} to ${day(to)}`);
+const range = (from: string, to: string) => (day(from) === day(to) ? day(from) : `${day(from)} to ${day(to)}`);
 
 /** On the roadmap, before anything is added */
 export const planned = (step: PlanStep) =>

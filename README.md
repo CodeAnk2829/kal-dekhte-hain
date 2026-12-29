@@ -2,7 +2,7 @@
 
 **कल देखते हैं**, "we'll see tomorrow". Everyone says it while saving a screenshot they never open again.
 
-This Mac agent makes that tomorrow happen. It reads the screenshots you choose, sorts them by category, finds good places to learn each topic, and plans dated study sessions. Once you approve, it adds them to Reminders and Calendar. Later, ask Kal for any screenshot in your own words, in any language.
+This Mac agent makes that tomorrow happen. It reads the screenshots you choose, sorts them by category, finds good places to learn each topic, and plans dated study sessions. Once you approve, it adds them to Reminders and Calendar. Later, ask Kal for any screenshot, its resources or when you study it, in any language.
 
 Built for a Sarvam hackathon. `gemma4` reads the screenshots, `sarvam-105b` plans the roadmap and answers as Kal, and `embeddinggemma-2` helps find screenshots by meaning, and `saaras:v4` and `bulbul:v3` let you talk to Kal, all through the Sarvam API.
 
@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 | Topics | Sorts each screenshot into a category and names its topic | What to fix or leave out, and when you can study |
 | Roadmap | Searches the web, checks that links open, sets the dates | Which sessions and reminders to add, after checking each screenshot's summary, saved date and resources |
 | Done | Adds them to a separate "Study Roadmap" calendar and list | Whether to undo it all |
-| Ask Kal, at any time | Finds the screenshots that fit your question | Which one to open, or to remove |
+| Ask Kal, at any time | Finds the screenshots that fit your question, their resources and their study times | Which one to open, or to remove |
 
 ![A calendar for January 2027 with study days marked by topic, beside the topics with their goals, links and sessions](docs/images/roadmap.png)
 
@@ -40,9 +40,10 @@ https://github.com/user-attachments/assets/8200b18e-0893-4a9f-b107-423d1dd387d6
 
 ### How Kal finds a screenshot
 
-1. `sarvam-105b` turns your question into a search: what it is about, names to look for, a category and dates.
+1. `sarvam-105b` turns your question into a search: what it is about, names to look for, a category, dates, and whether you want resources, study times or what the post says.
 2. Your Mac searches the saved screenshots in two ways, by meaning and by exact word. The word search also covers the text your Mac read in each image.
-3. Only the ten best matches go back to `sarvam-105b`, as short descriptions. It picks the ones that fit and answers in your language, or says that nothing does.
+3. Only the ten best matches go back to `sarvam-105b`, as short descriptions. Resources and study times go along only if you asked about them, and the text of the first three only if you asked what a post says. It picks the ones that fit and answers in your language, or says that nothing does.
+4. The app shows the links, dates and times under the answer. These come from what is saved on your Mac, not from the model's words.
 
 You can also ask by speaking. `saaras:v4` turns the recording into text, the search runs as above, and `bulbul:v3` reads the answer out in its language.
 
@@ -56,7 +57,7 @@ The agent is not trusted to behave. The code around it sets the limits:
 - **Nothing is sent without your tick.** Images that look private start unticked. This check runs on your Mac.
 - **Orders inside images and web pages are not followed.** The planner can only search and submit a roadmap. It never sees your images, file names or folder, and code checks everything it submits.
 - **No invented links.** A link is kept only if it came from a search result and opens.
-- **Kal can only find.** It has no web search, calendar or files. It can show only screenshots that really are saved, and links are removed from its answers.
+- **Kal can only find and tell.** It has no web search, files or access to your calendar, and can't add or change anything. It knows only the study times this app added. It can show only screenshots that really are saved, and links are removed from its own words.
 - **The microphone is off until you press it.** It stops when you finish speaking, press Cancel or close the chat, and never records for longer than 28 seconds. The app doesn't save the recording.
 - **Limited spending.** A run or a chat stops at ₹25 and the whole project at ₹900, before GST.
 - **Undo.** It records each item it adds, so it removes only those.
@@ -144,6 +145,8 @@ Kal was improved using the first 30 questions, so the 10 new ones are the fairer
 - At most 50 screenshots are read in one run.
 - Kal can miss a screenshot, most often when the link to your question isn't obvious from its short description.
 - Kal finds only screenshots that were sent to Sarvam and read.
+- Kal doesn't see changes you make in Calendar yourself. If you move or delete a session there, it still gives the old time.
+- Kal's answers about resources, study times and what a post says were checked once with the real model, using 14 made-up questions. It understood what was asked for each time, but sometimes carried a topic over from an earlier question, and once named a session that didn't exist. That has been changed since, and not yet checked again with the real model.
 - Speaking to Kal has been tested with only six short questions, spoken by a computer voice without noise. Sarvam got all six languages right, and the key words in five: it heard "consistent hashing" as "constant hashing". Check the question shown in the chat if an answer looks wrong. Kal can read answers out in 11 languages; others are shown as text only.
 
 ## Where things are
@@ -216,6 +219,8 @@ Needs a Tavily key, see the setup section. `uv run python -m evals.planner.run` 
 `uv run python -m evals.kal.run` shows the highest possible cost of 40 questions about 40 made-up screenshots, and sends nothing. Add `--yes` to run it. The questions are in English, Hindi, Hinglish and four other Indian languages, and some have no right answer. It also compares searching by word, by meaning and both. Results are saved in `runs/kal/`.
 
 `uv run python -m evals.kal.languages` checks only the language of the answers, with 14 questions in two chats that change language every time. It costs at most ₹3 with `--yes`, and saves its results in `runs/kal-languages/`.
+
+`uv run python -m evals.kal.plans` checks answers about resources, study times and what a post says, with 14 questions about made-up plans. It costs at most ₹3 with `--yes`, and saves its results in `runs/kal-plans/`.
 
 `uv run python -m evals.voice.run` checks the speech models in the same way: it shows the cost first, and `--yes` runs it. Sarvam speaks six questions in six languages, then turns them back into text. It costs at most ₹2, and the last run cost ₹0.68. The recordings and results are saved in `runs/voice/`.
 

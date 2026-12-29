@@ -18,7 +18,7 @@ from .calendar.items import make_items, topic_of, within_limit
 from .calendar.journal import MAX_ITEMS, added_count, undo, write_items
 from .calendar.store import Store, StoreError
 from .keys import MissingKey
-from .library.store import Library, LibraryError
+from .library.store import Library, LibraryError, StudyTime
 from .models import NOT_STUDY, Item, Prefs, ReadResult, Schedule, Topic
 from .planning.planner import PlannerStopped, PlanResult, plan
 from .planning.scheduler import build_schedule
@@ -183,11 +183,10 @@ class Run:
             return
         self._move("roadmap", "done")
         for topic in self.topics:
-            days = [item.start for item in self.items
-                    if item.kind == "event" and item.key in keys and topic_of(item) == topic.title]
-            if days:
-                self._remember(lambda library: library.set_sessions(
-                    topic.image_ids, self.id, min(days), max(days), len(days)))
+            times = [StudyTime(item.start, item.end, item.kind) for item in self.items
+                     if item.key in keys and topic_of(item) == topic.title]
+            if times:
+                self._remember(lambda library: library.set_times(topic.image_ids, self.id, times))
 
     def undo(self) -> None:
         self.notice = _undo(self._services, self.journal)
@@ -436,7 +435,7 @@ def _undo(services: Services, journal: Path) -> str:
         return str(error)
     if not _added(journal):
         try:
-            services.library.clear_sessions(journal.stem)
+            services.library.clear_times(journal.stem)
         except LibraryError as error:
             log.warning("%s", error)
     return message

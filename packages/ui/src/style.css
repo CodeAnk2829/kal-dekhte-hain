@@ -298,6 +298,15 @@ caption { text-align: left; font-size: 19px; font-weight: 600; padding: 0 0 10px
 .asked { width: fit-content; max-width: 84%; margin: 0 0 16px auto; padding: 9px 14px; border-radius: 16px 16px 4px 16px; background: var(--blue); color: #fff; line-height: 1.45; overflow-wrap: anywhere; text-wrap: wrap }
 .said { margin-bottom: 28px }
 .said > p { margin-bottom: 12px }
+.known { margin-bottom: 18px; font-size: 15px }
+.known h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600 }
+.known h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; color: var(--quiet) }
+.known h4:not(:first-of-type) { margin-top: 14px }
+.known p { margin: 4px 0 0 }
+.known .links { margin: 0 }
+.known .links a { font-weight: 500 }
+.times { display: grid; gap: 3px; margin: 0; font-variant-numeric: tabular-nums }
+.times b { display: inline-block; min-width: 92px; font-weight: 600 }
 .finds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
 .finds li { display: grid }
 .finds button { display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; text-align: left; font-weight: 400; border-color: var(--line); border-radius: 10px }

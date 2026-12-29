@@ -7,7 +7,7 @@ import argparse
 import json
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, time
 from pathlib import Path
 
 from agent.library.kal import CANNOT, EMBED_MODEL, FIND, KAL_MODEL, MAX_TOKENS, PROMPT, TRIES, answer
@@ -19,7 +19,7 @@ from evals.kal.grader import TARGETS, TODAY, fill, grade, load_cases, right_lang
 from evals.paths import RUNS
 from local_app.platforms.macos.keychain import get_key
 
-MOST_RUPEES = 21.0
+MOST_RUPEES = 22.5
 AT_ONCE = 3
 
 
@@ -89,7 +89,7 @@ def _ask_one(client, library: Library, case) -> dict | None:
     searched, notes = [], Notes(client)
 
     def ask(question, earlier):
-        return answer(notes, library, question, earlier, TODAY, lambda *seen: searched.append(seen))
+        return answer(notes, library, question, earlier, datetime.combine(TODAY, time(12)), lambda *seen: searched.append(seen))
 
     try:
         earlier = [ask(case.after, [])] if case.after else []

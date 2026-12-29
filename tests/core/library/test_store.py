@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from agent.library.store import Library, LibraryError, document
+from agent.library.store import TABLE, Library, LibraryError, StudyTime, document
 from agent.models import ReadResult, Resource
 
 SAVED = datetime(2026, 12, 24, 10)
@@ -63,17 +63,55 @@ def test_a_vector_counts_only_while_its_text_is_the_same(library):
     assert library.all()[0].vector is None
 
 
-def test_the_plan_and_the_sessions(library):
+def at(day, hour=19, kind="event"):
+    start = datetime(2027, 1, day, hour)
+    return StudyTime(start, start.replace(hour=hour + 1) if kind == "event" else None, kind)
+
+
+def test_the_plan_and_the_study_times(library):
     library.add(read(), SAVED, "", b"")
     library.set_plan(["a"], "Explain it.", [Resource("Guide", "https://site.example", "Clear.")])
-    library.set_sessions(["a"], "run-1", datetime(2027, 1, 4, 19), datetime(2027, 1, 6, 19), 2)
-    library.clear_sessions("another run")
+    library.set_times(["a"], "run-1", [at(6), at(6, 20, "reminder"), at(4)])
+    library.clear_times("another run")
     shot, = library.all()
     assert shot.goal == "Explain it." and shot.resources == [Resource("Guide", "https://site.example", "Clear.")]
-    assert (shot.first.day, shot.last.day, shot.sessions) == (4, 6, 2)
-    library.clear_sessions("run-1")
+    assert shot.times == [at(4), at(6), at(6, 20, "reminder")] and shot.study == [at(4), at(6)] and shot.sessions == 2
+    library.clear_times("run-1")
     shot, = library.all()
-    assert (shot.first, shot.last, shot.sessions) == (None, None, 0) and shot.goal
+    assert (shot.times, shot.sessions) == ([], 0) and shot.goal
+
+
+def test_undoing_one_roadmap_keeps_the_times_of_another(library):
+    library.add(read(), SAVED, "", b"")
+    library.set_times(["a"], "run-1", [at(4)])
+    library.set_times(["a"], "run-2", [at(9)])
+    library.set_times(["a"], "run-2", [at(8)])  # replaces what this run had
+    assert library.all()[0].times == [at(4), at(8)]
+    library.clear_times("run-2")
+    assert library.all()[0].times == [at(4)]
+
+
+def test_a_forgotten_screenshot_takes_its_times_along(library):
+    library.add(read(), SAVED, "", b"")
+    library.set_times(["a"], "run-1", [at(4)])
+    library.forget("a")
+    library.add(read(), SAVED, "", b"")
+    assert library.all()[0].times == []
+
+
+def test_a_library_from_an_older_version_still_opens(library):
+    library._file.parent.mkdir()
+    with sqlite3.connect(library._file) as db:
+        db.execute(TABLE)
+        db.execute("""insert into shots (id, saved, genre, topic, summary, confidence, text, jpeg, run, first, last, sessions)
+                      values ('a', '2026-12-24T10:00:00', 'Data', 'SQL', '', 1, '', '', 'run-0', '2027-01-04T19:00:00',
+                              '2027-01-08T19:00:00', 3)""")
+    db.close()
+    shot, = library.all()
+    assert shot.times == [StudyTime(datetime(2027, 1, 4, 19), None), StudyTime(datetime(2027, 1, 8, 19), None)]
+    assert shot.sessions == 3  # the one in between has no known time
+    library.clear_times("run-0")
+    assert library.all()[0].times == [] and library.all()[0].sessions == 0
 
 
 def test_a_damaged_file_is_explained_and_left_alone(library):
