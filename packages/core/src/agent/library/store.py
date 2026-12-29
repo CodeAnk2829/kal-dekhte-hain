@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from ..models import NOT_STUDY, ReadResult, Resource
 
@@ -22,11 +23,22 @@ TABLE = """create table if not exists shots (
     goal text not null default '', resources text not null default '[]',
     run text not null default '', first text, last text, sessions integer not null default 0,
     embedded text, vector blob)"""
+# What was added to the calendar. Older versions kept only the first and last session, in the table above.
+TIMES = """create table if not exists times (
+    shot text not null, run text not null, kind text not null, start text not null, finish text)"""
 RESULT = "id, genre, topic, summary, source, confidence"
 
 
 class LibraryError(Exception):
     pass
+
+
+@dataclass(frozen=True, order=True)
+class StudyTime:
+    """A study session in the calendar, or the reminder to finish a topic."""
+    start: datetime
+    end: datetime | None  # a reminder has none, and neither has a session saved by an older version
+    kind: Literal["event", "reminder"] = "event"
 
 
 @dataclass(frozen=True)
@@ -36,10 +48,14 @@ class SavedShot:
     text: str  # read on this computer, and never sent when searching
     goal: str  # from the last roadmap it was in, if any
     resources: list[Resource]
-    first: datetime | None  # study sessions that were added to the calendar
-    last: datetime | None
+    times: list[StudyTime]  # what was added to the calendar, in order
     sessions: int
     vector: array | None  # None until its present topic and summary have been embedded
+
+    @property
+    def study(self) -> list[StudyTime]:
+        """Its study sessions, without the reminder."""
+        return [time for time in self.times if time.kind == "event"]
 
 
 class Library:
@@ -69,14 +85,19 @@ class Library:
         with self._open() as db:
             db.executemany("update shots set goal = ?, resources = ? where id = ?", [(goal, links, i) for i in ids])
 
-    def set_sessions(self, ids: Iterable[str], run: str, first: datetime, last: datetime, count: int) -> None:
+    def set_times(self, ids: Iterable[str], run: str, times: Iterable[StudyTime]) -> None:
+        """What this run added to the calendar for these screenshots."""
+        rows = [(run, time.kind, time.start.isoformat(), time.end and time.end.isoformat()) for time in times]
         with self._open() as db:
-            db.executemany("update shots set run = ?, first = ?, last = ?, sessions = ? where id = ?",
-                           [(run, first.isoformat(), last.isoformat(), count, i) for i in ids])
+            for i in ids:
+                db.execute("delete from times where shot = ? and run = ?", (i, run))
+                db.executemany("insert into times (shot, run, kind, start, finish) values (?,?,?,?,?)",
+                               [(i, *row) for row in rows])
 
-    def clear_sessions(self, run: str) -> None:
+    def clear_times(self, run: str) -> None:
         """After undo."""
         with self._open() as db:
+            db.execute("delete from times where run = ?", (run,))
             db.execute("update shots set run = '', first = null, last = null, sessions = 0 where run = ?", (run,))
 
     def set_vectors(self, vectors: dict[str, tuple[str, list[float]]]) -> None:
@@ -90,7 +111,12 @@ class Library:
         with self._open() as db:
             rows = db.execute(f"""select {RESULT}, saved, text, goal, resources, first, last, sessions, embedded, vector
                                   from shots order by saved desc, id""").fetchall()
-        return [_shot(row) for row in rows]
+            added = db.execute("select shot, start, finish, kind from times").fetchall()
+        times: dict[str, set[StudyTime]] = {}
+        for shot, start, end, kind in added:
+            time = StudyTime(datetime.fromisoformat(start), end and datetime.fromisoformat(end), kind)
+            times.setdefault(shot, set()).add(time)
+        return [_shot(row, sorted(times.get(row[0], ()), key=lambda time: time.start)) for row in rows]
 
     def jpeg(self, image_id: str) -> bytes | None:
         with self._open() as db:
@@ -104,6 +130,7 @@ class Library:
     def forget(self, image_id: str) -> None:
         with self._open() as db:
             db.execute("delete from shots where id = ?", (image_id,))
+            db.execute("delete from times where shot = ?", (image_id,))
 
     @contextmanager
     def _open(self):
@@ -115,6 +142,7 @@ class Library:
             db = sqlite3.connect(self._file)
             db.execute("pragma secure_delete = on")  # a forgotten image leaves nothing behind in the file
             db.execute(TABLE)
+            db.execute(TIMES)
             with db:
                 yield db
         except (OSError, sqlite3.Error, ValueError, TypeError) as error:
@@ -134,10 +162,14 @@ def _result(row) -> ReadResult:
     return ReadResult(image_id, genre != NOT_STUDY, genre, topic, summary, source, confidence)
 
 
-def _shot(row) -> SavedShot:
+def _shot(row, times: list[StudyTime]) -> SavedShot:
     result = _result(row[:6])
     saved, text, goal, resources, first, last, sessions, embedded, vector = row[6:]
+    if times:
+        sessions = sum(time.kind == "event" for time in times)
+    elif first:
+        times = [StudyTime(datetime.fromisoformat(when), None) for when in sorted({first, last})]
     return SavedShot(
         result, datetime.fromisoformat(saved), text, goal, [Resource(**link) for link in json.loads(resources)],
-        first and datetime.fromisoformat(first), last and datetime.fromisoformat(last), sessions,
+        times, sessions,
         array("f", vector) if vector and embedded == document(result) else None)

@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from agent.calendar.items import topic_of
 from agent.calendar.journal import MAX_ITEMS
 from agent.library.kal import MAX_QUESTION, Chat
-from agent.library.store import Library, LibraryError, SavedShot
+from agent.library.search import Wanted, times_wanted
+from agent.library.store import Library, LibraryError, SavedShot, StudyTime
 from agent.models import GENRES, ReadResult, Topic
 from agent.run import WORKING, Run, Services, last_added
 from agent.sarvam_api.budget import BudgetExceeded
@@ -191,12 +192,27 @@ class ShotDetails(Strict):
     topic: str  # the title of its step in the plan, if any
 
 
+class StudySlot(Strict):
+    start: datetime
+    end: datetime | None  # not known for one added by an older version
+
+
+class TopicFacts(Strict):
+    """What was asked about a topic in the chat, taken from what is saved and not from Kal's words."""
+    title: str
+    planned: bool
+    links: list[Link] | None  # None if resources weren't asked about
+    study: list[StudySlot] | None  # in the calendar, or None if that wasn't asked about
+    finish: datetime | None  # the reminder
+
+
 class ChatTurn(Strict):
     question: str
     message: str
     words_only: bool
     can_speak: bool  # Sarvam can read this language out
     shots: list[ShotDetails]
+    facts: list[TopicFacts]
 
 
 class Heard(Strict):
@@ -218,9 +234,7 @@ class SavedDetails(Strict):
     shot: ShotDetails
     goal: str
     links: list[Link]
-    first: datetime | None  # sessions that were added to the calendar
-    last: datetime | None
-    sessions: int
+    study: list[StudySlot]  # in the calendar
     others: list[ShotDetails]  # on the same topic
 
 
@@ -404,9 +418,33 @@ def chat_of(chat: Chat, library: Library, problem: str = "") -> ChatState:
         shots, problem = {}, str(error)
     return ChatState(
         turns=[ChatTurn(question=turn.question, message=turn.message, words_only=turn.words_only,
-                        can_speak=bool(turn.spoken_in),
-                        shots=[_saved(shots[i]) for i in turn.ids if i in shots]) for turn in list(chat.turns)],
+                        can_speak=bool(turn.spoken_in), shots=[_saved(shots[i]) for i in turn.ids if i in shots],
+                        facts=_facts([shots[i] for i in turn.ids if i in shots], turn.wanted))
+               for turn in list(chat.turns)],
         saved=len(shots), longest_question=MAX_QUESTION, problem=problem)
+
+
+def _facts(shots: list[SavedShot], wanted: Wanted) -> list[TopicFacts]:
+    """One for each topic, because its screenshots share a plan."""
+    links, study = "resources" in wanted.about, "study_times" in wanted.about
+    facts = []
+    for shot in shots if links or study else []:
+        on_those_days = times_wanted(shot, wanted) or shot.times
+        fact = TopicFacts(
+            title=shot.result.topic or "No topic found", planned=bool(shot.goal), links=_links(shot) if links else None,
+            study=_slots(on_those_days) if study else None,
+            finish=next((time.start for time in on_those_days if time.kind == "reminder"), None) if study else None)
+        if fact not in facts:
+            facts.append(fact)
+    return facts
+
+
+def _links(shot: SavedShot) -> list[Link]:
+    return [Link(title=r.title, url=r.url, why=r.why) for r in shot.resources]
+
+
+def _slots(times: list[StudyTime]) -> list[StudySlot]:
+    return [StudySlot(start=time.start, end=time.end) for time in times if time.kind == "event"]
 
 
 def saved_details(library: Library, image_id: str) -> SavedDetails | None:
@@ -419,8 +457,7 @@ def saved_details(library: Library, image_id: str) -> SavedDetails | None:
         return one.result.genre, one.result.topic.casefold()
 
     return SavedDetails(
-        shot=_saved(shot), goal=shot.goal, links=[Link(title=r.title, url=r.url, why=r.why) for r in shot.resources],
-        first=shot.first, last=shot.last, sessions=shot.sessions,
+        shot=_saved(shot), goal=shot.goal, links=_links(shot), study=_slots(shot.times),
         others=[_saved(one) for one in shots if one is not shot and shot.result.is_study and subject(one) == subject(shot)])
 
 

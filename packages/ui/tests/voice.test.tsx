@@ -104,7 +104,7 @@ test.each(["Cancel", "{Escape}"])("%s throws the recording away and keeps the ch
 
 test("choosing a suggested question while listening stops the microphone", async () => {
   const user = await talk();
-  await user.click(button("What did I save this week?"));
+  await user.click(button("What am I studying this week?"));
   expect(cancel).toHaveBeenCalled();
   await screen.findByText("2 screenshots mile.");
   expect(sent.map(({ path }) => path)).toEqual(["/api/chat/ask"]);

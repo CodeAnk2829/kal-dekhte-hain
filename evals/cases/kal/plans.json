@@ -1,0 +1,25 @@
+{
+  "about": "Made up. Sessions are from 19:00 to 20:00, and today is 27 December 2026.",
+  "plans": [
+    {"ids": ["hash", "vnodes"], "goal": "Explain the ring and why virtual nodes even out the load.", "resources": [["Consistent hashing | Wikipedia", "https://en.wikipedia.org/wiki/Consistent_hashing", "Covers the ring and virtual nodes, with a diagram."]], "days": ["2026-12-28", "2026-12-30"]},
+    {"ids": ["ratelimit"], "goal": "Write a token bucket limiter.", "resources": [["What is rate limiting? | Cloudflare", "https://www.cloudflare.com/learning/bots/what-is-rate-limiting/", "What it is and why it is used."]], "days": ["2027-01-04"]},
+    {"ids": ["star"], "goal": "Tell three of your own stories in the STAR format.", "resources": [["The STAR interview method | The Muse", "https://www.themuse.com/advice/star-interview-method", "Shows each part with worked examples."]], "days": ["2026-12-22", "2026-12-24"]},
+    {"ids": ["rag"], "goal": "Build a small search over your own notes.", "resources": [["What is retrieval-augmented generation? | AWS", "https://aws.amazon.com/what-is/retrieval-augmented-generation/", "Explains each step."]], "days": []}
+  ],
+  "questions": [
+    {"language": "English", "question": "When do I study consistent hashing?", "right": ["hash", "vnodes"], "about": ["study_times"], "says": ["\\b28\\b", "\\b30\\b"]},
+    {"language": "English", "question": "What should I read to learn it?", "right": ["hash", "vnodes"], "about": ["resources"], "says": ["Wikipedia|article|resource"]},
+    {"language": "Hinglish", "question": "rate limiting kab padhna hai?", "right": ["ratelimit"], "about": ["study_times"], "says": ["\\b0?4\\b"]},
+    {"language": "English", "question": "What am I studying tomorrow?", "right": ["hash", "vnodes"], "about": ["study_times"], "says": ["(?i)hashing"]},
+    {"language": "Hindi", "question": "क्या RAG मेरे कैलेंडर में है?", "right": ["rag"], "about": ["study_times"], "says": ["^(?!हाँ|हां).*नहीं"]},
+    {"language": "English", "question": "Which tools does the RAG post name?", "right": ["rag"], "about": ["what_it_says"], "says": ["(?i)pinecone|pgvector|faiss"]},
+    {"language": "English", "question": "Move hashing to Friday", "right": [], "about": [], "says": ["(?i)only|can.?t|cannot|roadmap"]},
+    {"language": "Hindi", "question": "इंटरव्यू की तैयारी के लिए क्या पढ़ूँ?", "right": ["star"], "fine": ["url", "binary", "referral", "resume"], "about": ["resources"], "says": ["(?i)STAR|स्टार"]},
+    {"language": "English", "question": "Is rate limiting scheduled? What date and time?", "right": ["ratelimit"], "about": ["study_times"], "says": ["\\b0?4\\b", "\\b(7|19)\\b"]},
+    {"language": "Tamil", "question": "Consistent hashing எப்போது படிக்க வேண்டும்?", "right": ["hash", "vnodes"], "about": ["study_times"], "says": ["28"]},
+    {"language": "English", "question": "What is in my calendar in January?", "right": ["ratelimit"], "about": ["study_times"], "says": ["(?is)^(?!.*hashing).*rate limit"]},
+    {"language": "English", "question": "Have I got anything left on STAR answers?", "right": ["star"], "about": ["study_times"], "says": ["(?i)no|nothing|finished|past|done"]},
+    {"language": "Hinglish", "question": "token bucket wale post ka resource do", "right": ["ratelimit"], "about": ["resources"], "says": ["(?i)cloudflare|resource"]},
+    {"language": "English", "question": "What am I studying on 1 January?", "right": [], "fine": ["ratelimit"], "about": ["study_times"], "says": ["(?i)no|nothing|not"]}
+  ]
+}

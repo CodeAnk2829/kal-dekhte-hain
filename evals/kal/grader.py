@@ -4,8 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from agent.library.kal import hindi_words
-from agent.library.search import MOST, Wanted, search
+from agent.library.search import MOST, Wanted, search, split_words
 from agent.library.store import Library, SavedShot
 from agent.models import NOT_STUDY, ReadResult
 from evals.paths import CASES
@@ -15,6 +14,9 @@ TODAY = date(2026, 12, 27)  # the questions say "yesterday"
 TARGETS = {"found": 0.9, "nothing extra": 0.9, "nothing found, when right": 0.8, "right language": 0.95}
 ALPHABETS = {"Hindi": r"[\u0900-\u097f]", "Marathi": r"[\u0900-\u097f]", "Telugu": r"[\u0c00-\u0c7f]",
              "Bengali": r"[\u0980-\u09ff]", "Tamil": r"[\u0b80-\u0bff]"}
+HINDI = frozenset(  # common Hindi words in English letters. Kal checks itself with a list of its own.
+    "aap aapka aapke aapki aapko aapne aur bhi ek hai hain hoon iska jo ka kaise kaun ke ki kiya ko koi kya liye maine mein "
+    "mila mile mili mujhe nahi nahin raha rahe se toh wala wale wali woh yeh".split())
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ def right_language(case: Case, message: str) -> bool:
         return bool(re.search(pattern, message))
     if any(re.search(pattern, message) for pattern in ALPHABETS.values()):
         return False
-    return (len(hindi_words(message)) >= 2) == (case.language == "Hinglish")
+    return (len(HINDI & set(split_words(message))) >= 2) == (case.language == "Hinglish")
 
 
 def grade(cases: list[Case], answers: dict[str, dict]) -> dict[str, tuple[int, int]]:

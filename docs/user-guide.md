@@ -168,19 +168,29 @@ Press **Start another** for a new roadmap. To close the app, press Control-C in 
 
 ## Ask Kal
 
-**Ask Kal** is at the top of every page. It finds screenshots that were read in this run or an earlier one.
+**Ask Kal** is at the top of every page. It finds screenshots that were read in this run or an earlier one, and tells you what they say, which resources were found and when you study them.
 
-1. Describe the screenshot in any language, for example "What did I save this week?" or "woh AI wala post dikhao".
-2. Click a result to see its details, study dates and resources.
-3. Ask a follow-up, such as "only the ones from Friday".
+1. Ask in any language. You can ask for:
+   - a screenshot: "What did I save this week?" or "woh AI wala post dikhao"
+   - its resources: "What should I read for consistent hashing?"
+   - its study times: "Is SQL scheduled? When?", "What am I studying tomorrow?" or "What isn't scheduled yet?"
+   - what it says: "Which tools does the RAG post name?"
+2. Links, dates and times appear under the answer. Click a screenshot to see all its details.
+3. Ask a follow-up, such as "only the ones from Friday" or "and when is it?".
 
-![A question in Hindi in the chat, answered in Hindi with the screenshot that fits](images/kal.png)
+The links, dates and times come from what the app saved, so trust them if Kal's sentence says something else. Kal knows only the sessions this app added. It can't see your calendar, so if you move or delete a session there, Kal still gives the old time. It can't add or move sessions either: do that on the Roadmap page or in Calendar.
+
+For a roadmap added with an older version of the app, only the first and last session are known, without the time they end.
+
+Kal answers in the language of each question, and you can change language at any time. Hindi typed in English letters gets an answer in English letters. If your question is only a name, such as "Pinecone", Kal may have to guess the language.
+
+![A question in Hindi about what to read, answered in Hindi with the resource and the screenshot](images/kal.png)
 
 ### Ask by speaking
 
 1. Press the microphone next to **Ask**. The first time, your browser asks whether this page may use it.
 2. Ask your question in your own language. Kal stops listening when you pause, or press **Done**. **Cancel** throws the recording away.
-3. Your words appear in the chat, and Kal answers and reads the answer out.
+3. Your words appear in the chat, and Kal answers in the language you spoke and reads the answer out.
 
 To have a typed question's answer read out, press **Read aloud** under it. To keep Kal quiet, untick **Read out answers when I speak**. Kal can read out English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
 
@@ -227,7 +237,8 @@ The chat is forgotten when you press **Clear chat** or close the app. Your scree
 | Screenshots you tick | Sarvam, to be read |
 | Screenshots you don't tick | Nowhere. They stay on your Mac. |
 | Topic titles, categories and summaries | Sarvam, to plan the roadmap and to find screenshots by meaning |
-| Your questions to Kal, and short descriptions of the ten best matches | Sarvam, to answer you |
+| Your questions to Kal, and short descriptions of the ten best matches, with their resources and study times if you ask about those | Sarvam, to answer you |
+| The text of up to three posts, only when you ask what a post says | Sarvam, to answer you |
 | The recording when you speak to Kal | Sarvam, to turn it into text. The app doesn't save it. |
 | Kal's answer, when it is read out | Sarvam, to turn it into speech. The app keeps the sound only until you clear the chat or close the app. |
 | A copy of each screenshot that was read, its details and the text your Mac read in it | `runs/library.db` in the project |

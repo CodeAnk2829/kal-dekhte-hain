@@ -70,7 +70,7 @@ def test_corrected_topics_and_categories_are_kept(app_run):
 def test_a_library_that_cannot_be_written_does_not_stop_a_run(app_run, monkeypatch):
     def fail(*_):
         raise LibraryError("disk full")
-    for name in ("add", "results", "correct", "set_plan", "set_sessions", "clear_sessions"):
+    for name in ("add", "results", "correct", "set_plan", "set_times", "clear_times"):
         monkeypatch.setattr(Library, name, fail)
     app_run.go_to_topics()
     assert "Kal won't find them" in app_run.notice
@@ -85,11 +85,11 @@ def test_details_from_an_earlier_run(app_run):
     app_run.go_to_roadmap()
     before = app_run.details("study.png").json()
     assert before["goal"] == "Explain Consistent hashing." and before["links"][0]["url"] == FOUND
-    assert before["sessions"] == 0 and before["first"] is None
+    assert before["study"] == []
     app_run.add_items()
     app_run.restart_app()
     found = app_run.details("study.png").json()
-    assert found["sessions"] == 2 and (found["first"], found["last"]) == ("2027-01-04T19:00:00", "2027-01-06T19:00:00")
+    assert found["study"] == [{"start": f"2027-01-0{day}T19:00:00", "end": f"2027-01-0{day}T20:00:00"} for day in (4, 6)]
     assert found["shot"]["author"] == "Asha Example" and found["others"] == []
     picture = app_run.browser.get(f"/image/{app_run.image_id('study.png')}")
     assert picture.status_code == 200 and picture.headers["content-type"] == "image/jpeg"
@@ -100,7 +100,7 @@ def test_only_the_sessions_that_were_added_are_shown(app_run):
     first = next(item["key"] for item in app_run.page["fits"][0]["items"] if item["kind"] == "event")
     app_run.add_items([first])
     found = app_run.details("study.png").json()
-    assert found["sessions"] == 1 and found["first"] == found["last"]
+    assert len(found["study"]) == 1
 
 
 def test_undo_after_reopening_also_clears_the_dates(app_run):
@@ -109,7 +109,7 @@ def test_undo_after_reopening_also_clears_the_dates(app_run):
     app_run.restart_app()
     app_run.send("undo")
     found = app_run.details("study.png").json()
-    assert found["sessions"] == 0 and found["first"] is None and found["goal"]
+    assert found["study"] == [] and found["goal"]
 
 
 def test_others_on_the_same_topic(tmp_path):
@@ -146,6 +146,35 @@ def test_the_chat_survives_a_new_run_and_changes_nothing_in_it(app_run):
     app_run.send("restart")
     assert len(app_run.browser.get("/api/chat").json()["turns"]) == 1
     assert app_run.browser.post("/api/chat/clear").json()["turns"] == []
+
+
+def test_resources_and_study_times_come_from_what_is_saved(app_run):
+    app_run.go_to_roadmap()
+    app_run.client.wanted = {"asks_about": ["resources", "study_times"]}
+    fact, = app_run.ask("ring")["turns"][-1]["facts"]
+    assert fact["planned"] and fact["study"] == [] and fact["links"][0]["url"] == FOUND
+    app_run.add_items()
+    fact, = app_run.ask("ring")["turns"][-1]["facts"]
+    assert [time["start"][:16] for time in fact["study"]] == ["2027-01-04T19:00", "2027-01-06T19:00"]
+    assert fact["finish"] == "2027-01-06T20:00:00" and fact["title"] == "Consistent hashing"
+    app_run.send("undo")
+    facts = [turn["facts"][0] for turn in app_run.browser.get("/api/chat").json()["turns"]]
+    assert all(fact["study"] == [] and fact["finish"] is None for fact in facts)  # also in earlier answers
+
+
+def test_only_the_days_that_were_asked_about_are_shown(app_run):
+    app_run.go_to_roadmap()
+    app_run.add_items()
+    app_run.client.wanted = {"words": [], "study_from": "2027-01-06", "study_to": "2027-01-06"}
+    chat = app_run.ask("What do I study on 6 January?")
+    fact, = chat["turns"][0]["facts"]
+    assert shown(chat) == ["Consistent hashing"] and fact["links"] is None
+    assert [time["start"] for time in fact["study"]] == ["2027-01-06T19:00:00"]
+
+
+def test_a_question_about_nothing_more_shows_no_facts(app_run):
+    app_run.go_to_topics()
+    assert app_run.ask("ring")["turns"][0]["facts"] == []
 
 
 def test_a_failed_question_is_explained_and_can_be_asked_again(app_run):
@@ -208,6 +237,14 @@ def test_a_spoken_question_is_answered_and_read_out(app_run):
         sound = app_run.browser.post("/api/chat/speak", json={"turn": 0})
         assert sound.content == b"RIFF sound" and sound.headers["content-type"] == "audio/wav"
     assert app_run.client.spoken == [("Found 1.", "en-IN")]
+
+
+def test_the_language_that_was_heard_is_the_language_of_the_answer(app_run):
+    app_run.go_to_topics(["study.png", "sql.png"])
+    chat = app_run.browser.post("/api/chat/ask", json={"question": "ranking rows", "heard": "hi-IN"}).json()
+    assert chat["turns"][0]["message"] == "यह मिला।"
+    assert app_run.browser.post("/api/chat/speak", json={"turn": 0}).status_code == 200
+    assert app_run.client.spoken == [("यह मिला।", "hi-IN")]
 
 
 @pytest.mark.parametrize("turn", [-1, 0, 5])

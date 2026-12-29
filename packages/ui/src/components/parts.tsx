@@ -1,7 +1,7 @@
 // Small pieces that several pages use.
 import type { ReactNode } from "react";
-import type { Link, Skipped as SkippedImage } from "../api-types";
-import { tone } from "../format";
+import type { Link, Skipped as SkippedImage, StudySlot } from "../api-types";
+import { clock, day, tone } from "../format";
 
 /** The page's heading. It can take focus, so a screen reader starts here when the page changes. */
 export const Title = ({ children }: { children: ReactNode }) => <h1 tabIndex={-1}>{children}</h1>;
@@ -30,6 +30,14 @@ export function Links({ links }: { links: Link[] }) {
     </ul>
   );
 }
+
+export const StudyTimes = ({ times }: { times: StudySlot[] }) => (
+  <ul className="times">
+    {times.map(({ start, end }) => (
+      <li key={start}><b>{day(start)}</b> {clock(start)}{end && ` to ${clock(end)}`}</li>
+    ))}
+  </ul>
+);
 
 export function Skipped({ images }: { images: SkippedImage[] }) {
   if (!images.length) return null;

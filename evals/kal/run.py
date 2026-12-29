@@ -7,7 +7,7 @@ import argparse
 import json
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, time
 from pathlib import Path
 
 from agent.library.kal import CANNOT, EMBED_MODEL, FIND, KAL_MODEL, MAX_TOKENS, PROMPT, TRIES, answer
@@ -19,7 +19,7 @@ from evals.kal.grader import TARGETS, TODAY, fill, grade, load_cases, right_lang
 from evals.paths import RUNS
 from local_app.platforms.macos.keychain import get_key
 
-MOST_RUPEES = 16.0
+MOST_RUPEES = 22.5
 AT_ONCE = 3
 
 
@@ -68,13 +68,14 @@ def main(argv=None, client=None) -> None:
 
 
 def _most(client, library: Library, questions: int) -> float:
-    """If every reply is as long as allowed, and every one has to be asked for twice."""
+    """If every reply is as long as allowed, every one has to be asked for twice, and so does a translation."""
     dearest = "x" * (len(PROMPT) + MOST * 700 + 2000)  # the matches and the earlier question
     call = client.estimate(KAL_MODEL, [{"role": "user", "content": dearest}], max_tokens=MAX_TOKENS,
                            tools=[FIND, CANNOT])
+    translation = client.estimate(KAL_MODEL, [{"role": "user", "content": "x" * 3000}], max_tokens=MAX_TOKENS)
     texts = [document(shot.result) for shot in library.all()] + ["x" * 400] * questions
     embedding = client.estimate(EMBED_MODEL, [{"content": text} for text in texts], max_tokens=0)
-    return questions * 2 * TRIES * call + embedding
+    return questions * TRIES * (2 * call + translation) + embedding
 
 
 def _ask_all(client, library: Library, cases) -> dict[str, dict]:
@@ -88,7 +89,7 @@ def _ask_one(client, library: Library, case) -> dict | None:
     searched, notes = [], Notes(client)
 
     def ask(question, earlier):
-        return answer(notes, library, question, earlier, TODAY, lambda *seen: searched.append(seen))
+        return answer(notes, library, question, earlier, datetime.combine(TODAY, time(12)), lambda *seen: searched.append(seen))
 
     try:
         earlier = [ask(case.after, [])] if case.after else []

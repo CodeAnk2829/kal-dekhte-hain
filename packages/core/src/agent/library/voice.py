@@ -5,6 +5,7 @@ import wave
 
 from ..sarvam_api.client import SarvamError
 from ..sarvam_api.replies import tidy
+from .language import ENGLISH, is_in
 
 RATE = 16_000  # samples a second, the rate Sarvam works best with
 SHORTEST, LONGEST = 0.3, 30.0  # seconds. Sarvam takes no more than 30.
@@ -48,11 +49,11 @@ def _seconds(wav: bytes) -> float:
     return seconds
 
 
-def spoken_language(message: str, heard: str, is_hinglish: bool) -> str:
+def spoken_language(message: str, heard: str) -> str:
     """The language to read a message out in, or nothing if Sarvam can't speak it."""
     alphabets = [unicodedata.name(c, "").split(" ")[0] for c in message if c.isalpha()]
     others = [alphabet for alphabet in alphabets if alphabet != "LATIN"]
     if not others:
-        return ("hi-IN" if is_hinglish else "en-IN") if alphabets else ""
+        return ("en-IN" if is_in(message, ENGLISH) else "hi-IN") if alphabets else ""
     language = LANGUAGES.get(max(set(others), key=others.count), "")
     return heard if language and SAME_ALPHABET.get(heard) == language else language

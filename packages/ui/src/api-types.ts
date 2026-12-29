@@ -18,6 +18,7 @@ export interface ChatTurn {
   words_only: boolean;
   can_speak: boolean;
   shots: Array<ShotDetails>;
+  facts: Array<TopicFacts>;
 }
 
 export interface Day {
@@ -145,9 +146,7 @@ export interface SavedDetails {
   shot: ShotDetails;
   goal: string;
   links: Array<Link>;
-  first: string | null;
-  last: string | null;
-  sessions: number;
+  study: Array<StudySlot>;
   others: Array<ShotDetails>;
 }
 
@@ -203,6 +202,19 @@ export interface State {
 export interface StoppedPage {
   kind: "stopped";
   added: number;
+}
+
+export interface StudySlot {
+  start: string;
+  end: string | null;
+}
+
+export interface TopicFacts {
+  title: string;
+  planned: boolean;
+  links: Array<Link> | null;
+  study: Array<StudySlot> | null;
+  finish: string | null;
 }
 
 export interface TopicRow {

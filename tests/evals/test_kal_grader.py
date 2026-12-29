@@ -57,7 +57,7 @@ def test_runs_and_saves(capsys, tmp_path, monkeypatch):
     find = [call("find_screenshots", {"meaning": "servers", "words": ["ring"], "category": "", "saved_from": "",
                                       "saved_to": ""})]
     shown = [call("show_screenshots", {"matches": [{"number": 1, "why": "", "fits": True}], "message": "Here."})]
-    monkeypatch.setattr(Client, "chat", lambda _, *args, tool_choice, **options: ChatResult(
+    monkeypatch.setattr(Client, "chat", lambda _, *args, tool_choice=None, **options: ChatResult(
         "", find if tool_choice == "required" else shown, "tool_calls", 0.0))
     run.main(["--yes"], Client("unused"))
     saved = json.loads(next((tmp_path / "kal").iterdir()).read_text())
